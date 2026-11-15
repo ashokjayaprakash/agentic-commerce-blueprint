@@ -14,6 +14,7 @@ using it. Match the surrounding code's style; typed models, no `any`.
 - Stop and report (don't work around it) per `TASKS.md` 0.3: ambiguity or unresolved verify item, a step failing
   twice, a check that would have to change to pass, a fix needing a file outside the task's scope, anything that would
   print, commit or copy a secret.
+- Never stage `docs/LEDGER.md` (the orchestrator commits it at gates/E1).
 - Never open, print or edit `.env` files. New env vars go in the matching `.env.template`.
 - Testing is happy-path sanity only (`CLAUDE.md`). No new test suites.
 - Append an entry to `docs/RUNLOG.md`: ID, date, what changed (files), checks run with results, anything open.

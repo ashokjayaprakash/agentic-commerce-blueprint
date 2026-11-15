@@ -54,4 +54,5 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$@" || true; }
 # listening pid(s) on a port
 listeners() { lsof -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
 pid_cwd() { lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; }
-owned() { case "$(pid_cwd "$1")" in "$ROOT"|"$ROOT"/*) return 0;; esac; return 1; }
+# owned <pid>: cwd is under this checkout (the main checkout does not own its .worktrees/*)
+owned() { case "$(pid_cwd "$1")" in "$ROOT"/.worktrees/*) return 1;; "$ROOT"|"$ROOT"/*) return 0;; esac; return 1; }

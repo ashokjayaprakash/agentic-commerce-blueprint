@@ -52,8 +52,10 @@ for the shopper agent: Ollama `gemma4:latest` by default, or `MODEL_PROVIDER=ope
 
 ## 5. PDA (personal agent, external, local mode) — only when the task needs it (V13)
 
+PDA is out of scope for now (TASKS.md 0.1a).
+
 ```bash
-cd /Users/ashokjayaprakash/aj/poc/pda && git branch --show-current   # main (local mode merged; never push it)
+cd ../pda && git branch --show-current   # main (local mode merged; never push it)
 npm start > <scratchpad>/logs/pda.log 2>&1                           # background; http://localhost:5173, no sign-in
 curl -s localhost:5173/api/me                                       # {"email":"local@localhost","provider":"local",...}
 ```

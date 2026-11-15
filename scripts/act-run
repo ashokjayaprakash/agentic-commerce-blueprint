@@ -5,12 +5,21 @@ set -euo pipefail
 what=${1:-all}; mkdir -p "$LOGS"
 
 stop_svc() { # stop_svc <name> <port>: kill only listeners whose cwd is this checkout
-  local pid
-  for pid in $(listeners "$2"); do owned "$pid" && { pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; }; done
+  local pid p i=0 mine
   if [ -f "$LOGS/$1.pid" ]; then
-    pkill -P "$(cat "$LOGS/$1.pid")" 2>/dev/null || true; kill "$(cat "$LOGS/$1.pid")" 2>/dev/null || true; rm -f "$LOGS/$1.pid"
+    p=$(cat "$LOGS/$1.pid")
+    if [ -n "$p" ] && owned "$p"; then pkill -P "$p" 2>/dev/null || true; kill "$p" 2>/dev/null || true; fi
+    rm -f "$LOGS/$1.pid"
   fi
-  until [ -z "$(listeners "$2")" ]; do sleep 1; done
+  while :; do
+    mine=0
+    for pid in $(listeners "$2"); do
+      if owned "$pid"; then mine=1; pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; fi
+    done
+    [ $mine = 0 ] && break
+    i=$((i+1)); [ $i -gt 30 ] && { echo "✗ $1 still listening on $2 after 30 s; stop it manually" >&2; return 1; }
+    sleep 1
+  done
 }
 
 start_svc() { # start_svc <name> <port> <health-url> <dir> <cmd...>

@@ -80,6 +80,8 @@ Run from the repo root (or any worktree): `scripts/act <command>`. Use these ins
 | Command | Does |
 | --- | --- |
 | `check` | lint and tsc for both apps against the baselines (exit 0 at or under baseline) |
+| `help` | list the commands with their one-line descriptions |
+| `ledger` | summarize Claude Code tokens, time and estimated cost per task into `docs/LEDGER.md` |
 | `preflight` | check Postgres, model, env names and ports for this slot (exit 1 on failure) |
 | `run` | start backend/storefront/mcp/all on this slot's ports; `run stop` stops them |
 | `seed` | create this slot's DB if missing and run the empty-DB setup order (safe to rerun) |
@@ -125,6 +127,7 @@ choice, fixtures, smoke steps). `STORYLINE=<name>` picks the active one. Details
   overrides; it never writes `.env`.
 - The buyer agent's key-directory port is fixed at 8787, so `act smoke` V10 cannot run on two slots at once.
 - Never open `.env` files; check env names only (`act preflight` does this).
+- `.env` values must be shell-safe (they're sourced by scripts/_lib.sh).
 
 ## Package Manager
 
@@ -145,6 +148,8 @@ Use that manager for every command and never introduce a second lockfile. Below,
 Run from the repo root unless noted. Turbo skips missing apps automatically.
 
 ### Development
+
+Use scripts/act run; raw commands bind slot-0 ports and must not be used in worktrees.
 
 ```bash
 <pm> run dev                # all apps

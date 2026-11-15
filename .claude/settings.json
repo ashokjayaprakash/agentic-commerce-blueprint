@@ -8,7 +8,7 @@
     "SessionEnd": [ { "hooks": [ { "type": "command", "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/ledger-on-session-end.sh" } ] } ]
   },
   "permissions": {
-    "allow": ["Bash(scripts/act *)", "Bash(pnpm *)", "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(curl -s localhost*)"],
+    "allow": ["Bash(scripts/act *)", "Bash(pnpm *)", "Bash(git *)", "Bash(curl -s localhost*)"],
     "deny": ["Bash(git push *)", "Bash(git -C * push *)"]
   }
 }
