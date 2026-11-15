@@ -9,6 +9,7 @@ import {
   type LineArg,
   type Match,
   type ToolEvent,
+  type RestockRun,
   type ToolName,
 } from "./counter.js"
 import { buildModels } from "./models.js"
@@ -105,7 +106,9 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
       execute: run("get_forecast"),
     }),
     approve_restock: llm.tool({
-      description: "Approve the proposed restock order (not available yet).",
+      description:
+        "Approve the proposed restock order when the owner says yes (Aamaa); pass what they said.",
+      parameters: z.object({ utterance: z.string().optional() }),
       execute: run("approve_restock"),
     }),
   }
@@ -124,8 +127,10 @@ class CounterAgent extends voice.Agent<KcState> {
     _chatCtx: llm.ChatContext,
     newMessage: llm.ChatMessage,
   ) {
-    if (await this.handlePhrase(newMessage.textContent ?? ""))
-      throw new voice.StopResponse()
+    const said = (newMessage.textContent ?? "").trim()
+    // The Gemma clip is transcribed after the release; a commit before it lands is an empty turn.
+    if (!said) throw new voice.StopResponse()
+    if (await this.handlePhrase(said)) throw new voice.StopResponse()
   }
 }
 
@@ -173,8 +178,38 @@ export default defineAgent({
       return counter.invoke("update_cart", { items })
     }
 
+    /** Publish the active run on kc.events so the page can show it. */
+    let lastRun: RestockRun | undefined
+    const publishRestock = async (runId = lastRun?.run_id) => {
+      if (!runId) return
+      lastRun = await counter.get_restock(runId)
+      void publishData(TOPIC_EVENTS, { type: "restock", run: lastRun })
+      return lastRun
+    }
+
+    /** Poll a started run; at awaiting_approval publish it and read the summary out. */
+    const watchRestock = async (runId: string) => {
+      for (let i = 0; i < 100 && state.restock?.runId === runId; i++) {
+        await new Promise((r) => setTimeout(r, 1500))
+        const run = await publishRestock(runId).catch(() => undefined)
+        if (!run || state.restock?.runId !== runId) return
+        if (run.status === "awaiting_approval") {
+          state.restock.awaiting = true
+          if (run.summary_speech) session.say(run.summary_speech)
+          return
+        }
+        if (run.status === "placed" || run.status === "cancelled") {
+          state.restock = undefined // placed from the page's button, cancelled or failed
+          return
+        }
+      }
+    }
+
     /** Run a matched phrase through the tools and reply from the result. */
-    const act = async (action: PhraseAction): Promise<string> => {
+    const act = async (
+      action: PhraseAction,
+      said: string,
+    ): Promise<string> => {
       const total = () =>
         state.cartView
           ? money(state.cartView.total, state.cartView.currency)
@@ -195,6 +230,18 @@ export default defineAgent({
           })
           return `Sari, ${last.title} eduthuten. Total ${total()}.`
         }
+        case "approve": {
+          const done = (await counter.invoke("approve_restock", {
+            utterance: said,
+          })) as {
+            error?: string
+            total?: number
+            purchase_orders?: unknown[]
+          }
+          if (done.error) return `Approve aagala: ${done.error}`
+          void publishRestock()
+          return `Sari, ${done.purchase_orders?.length ?? 0} order place pannitten. Total ${Math.round(done.total ?? 0)} rupees.`
+        }
         case "decline":
           state.substitute = undefined
           return "Sari, venaam."
@@ -211,7 +258,7 @@ export default defineAgent({
     handlePhrase = async (text: string): Promise<boolean> => {
       const action = matchPhrase(text, state)
       if (!action) return false
-      session.say(await act(action))
+      session.say(await act(action, text))
       return true
     }
 
@@ -228,17 +275,39 @@ export default defineAgent({
       outputOptions: { audioEnabled: false },
     })
 
+    // Push-to-talk: the clip's transcript lands after the commit (an empty turn that is dropped above), so the
+    // reply is started here, as for typed text. Silence Gemma "transcribes" as a request for audio is ignored.
+    let awaitingTranscript = false
+    session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+      if (!ev.isFinal || !awaitingTranscript) return
+      const text = ev.transcript.trim()
+      if (!text || /audio (file|clip)|provide the audio/i.test(text)) return
+      awaitingTranscript = false
+      session.clearUserTurn()
+      void (async () => {
+        if (await handlePhrase(text)) return
+        session.generateReply({ userInput: text })
+      })()
+    })
+
     // Page controls on kc.ui: push-to-talk release commits the turn; key actions go into the chat context.
     room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
       if (topic !== TOPIC_UI) return
-      let msg: { type?: string; action?: string; text?: string }
+      let msg: { type?: string; action?: string; text?: string; run_id?: string }
       try {
         msg = JSON.parse(new TextDecoder().decode(payload)) as typeof msg
       } catch {
         return
       }
       if (msg.type !== "ui" || !msg.action) return
-      if (msg.action === "ptt_end") session.commitUserTurn()
+      if (msg.action === "restock_started" && msg.run_id) {
+        state.restock = { runId: msg.run_id, awaiting: false }
+        void watchRestock(msg.run_id)
+      } else if (msg.action === "restock_placed") state.restock = undefined
+      else if (msg.action === "ptt_end") {
+        awaitingTranscript = true
+        session.commitUserTurn()
+      }
       else if (msg.action === "ptt_cancel") session.clearUserTurn()
       else if (msg.action === "remove_last" || msg.action === "clear") {
         // Counter keys # and C: the worker holds the cart secret, so it edits the bill.
@@ -255,6 +324,7 @@ export default defineAgent({
         // The checkout was completed (or abandoned) from the page: the next item starts a fresh bill.
         state.cart = state.cartView = state.checkout = undefined
         state.substitute = state.choice = undefined
+        if (msg.action === "new_bill") state.restock = undefined
         void remember("system", msg.text ?? `Owner action: ${msg.action}`)
       } else if (msg.action !== "ptt_start")
         void remember("system", msg.text ?? `Owner action: ${msg.action}`)

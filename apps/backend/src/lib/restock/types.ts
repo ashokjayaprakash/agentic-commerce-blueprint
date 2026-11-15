@@ -70,6 +70,7 @@ export type UpsellDecision = {
   qty: number
   unit_price: number
   total: number
+  days_left: number
   accepted: boolean
   reason: string
 }

@@ -14,11 +14,34 @@ export type ThreadItem =
   | { id: string; kind: "event"; text: string; ok?: boolean }
   | { id: string; kind: "tool"; name: string; args: string; result: string }
 
+/** A restock run as the page shows it (from /api/counter and the worker's `kc.events` restock message). */
+export type RestockRun = {
+  run_id: string
+  status: string
+  summary_text: string | null
+  summary_speech: string | null
+  distributor_a_url: string | null
+  result: { totals?: { total: number } } | null
+  purchase_orders: Array<{ distributor_id: string; total: number; status: string }>
+}
+
 export type RestockCard = {
   count: number
-  state: "idle" | "running" | "started" | "unavailable"
+  /** idle: not started; running: asked for a run or the run is working; otherwise the run's status */
+  state: "idle" | "running" | "failed"
+  run?: RestockRun
   message?: string
 }
+
+const STATUS: Record<string, string> = {
+  collecting: "Collecting quotes",
+  negotiating: "Negotiating with the distributors",
+  deciding: "Deciding",
+  awaiting_approval: "Waiting for your approval",
+  placed: "Orders placed",
+  cancelled: "Cancelled",
+}
+const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`
 
 type Props = {
   thread: ThreadItem[]
@@ -34,6 +57,7 @@ type Props = {
   onSend: (text: string) => void
   onRestart: () => void
   onRestock: () => void
+  onApprove: () => void
 }
 
 const micIcon = (
@@ -66,6 +90,7 @@ export const ChatPanel = ({
   onSend,
   onRestart,
   onRestock,
+  onApprove,
 }: Props) => {
   const [draft, setDraft] = useState("")
   const end = useRef<HTMLDivElement>(null)
@@ -174,22 +199,64 @@ export const ChatPanel = ({
                   <small>{restock.message}</small>
                 </>
               ) : null}
+              {restock.run ? (
+                <>
+                  <br />
+                  <b id="kc-restock-status">
+                    {STATUS[restock.run.status] ?? restock.run.status}
+                  </b>
+                  {restock.run.status === "awaiting_approval" &&
+                  restock.run.summary_text ? (
+                    <pre className="rsum">{restock.run.summary_text}</pre>
+                  ) : null}
+                  {restock.run.status === "placed" ? (
+                    <small>
+                      {restock.run.purchase_orders.map((p) => (
+                        <span key={p.distributor_id}>
+                          <br />
+                          PO {p.distributor_id}: {inr(p.total)} {p.status}
+                        </span>
+                      ))}
+                      <br />
+                      Total {inr(restock.run.result?.totals?.total ?? 0)}
+                    </small>
+                  ) : null}
+                </>
+              ) : null}
             </span>
-            {restock.state === "started" || restock.state === "unavailable" ? (
-              <a href={adminRestockUrl} target="_blank" rel="noreferrer">
-                Open Restock page
-              </a>
-            ) : (
-              <a
-                href={adminRestockUrl}
-                onClick={(e) => {
-                  e.preventDefault()
-                  onRestock()
-                }}
-              >
-                {restock.state === "running" ? "Running…" : "Run restock check"}
-              </a>
-            )}
+            <span className="rlinks">
+              {!restock.run && restock.state !== "running" ? (
+                <a
+                  href={adminRestockUrl}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onRestock()
+                  }}
+                >
+                  Run restock check
+                </a>
+              ) : null}
+              {restock.state === "running" && !restock.run ? "Starting…" : null}
+              {restock.run?.status === "awaiting_approval" ? (
+                <button id="kc-approve" className="appr" onClick={onApprove}>
+                  Approve
+                </button>
+              ) : null}
+              {restock.run || restock.state === "failed" ? (
+                <a href={adminRestockUrl} target="_blank" rel="noreferrer">
+                  Admin Restock page
+                </a>
+              ) : null}
+              {restock.run?.distributor_a_url ? (
+                <a
+                  href={restock.run.distributor_a_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Distributor A page
+                </a>
+              ) : null}
+            </span>
           </div>
         ) : null}
         <div ref={end} />
