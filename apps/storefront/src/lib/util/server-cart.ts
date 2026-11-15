@@ -30,11 +30,17 @@ export const resolveRegion = async (
   return code && region ? { countryCode: code, region } : null
 }
 
+/** `publishableKey` creates the cart under that key's sales channel (POS); later calls follow the cart. */
 export const createCartWithItems = async (
   regionId: string,
-  items: { variant_id: string; quantity: number }[]
+  items: { variant_id: string; quantity: number }[],
+  publishableKey?: string
 ) => {
-  const { cart } = await sdk.store.cart.create({ region_id: regionId })
+  const { cart } = await sdk.store.cart.create(
+    { region_id: regionId },
+    undefined,
+    publishableKey ? { "x-publishable-api-key": publishableKey } : undefined
+  )
   for (const item of items) {
     await sdk.store.cart.createLineItem(cart.id, item)
   }

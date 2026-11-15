@@ -13,6 +13,8 @@
     "locale": "en-IN"
   },
   "payment": "manual",
+  "channels": ["pos"],
+  "store": { "address": { "street": "12 Gandhi Bazaar", "city": "Bengaluru", "postalCode": "560004" } },
   "fixtures": "./fixtures",
   "smoke": { "productQuery": "atta" }
 }

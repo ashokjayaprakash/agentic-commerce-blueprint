@@ -105,7 +105,7 @@ function ToolResult({
   compact?: boolean
 }) {
   const output = part.output as
-    | (Partial<CartData> & { products?: Product[]; status?: string; needsDetails?: boolean })
+    | (Partial<CartData> & { products?: Product[]; status?: string; needsDetails?: boolean; pos?: boolean })
     | undefined
   if (isRefusal(output)) return <RefusalCard refusal={output} />
   const name = toolName(part)
@@ -121,7 +121,7 @@ function ToolResult({
   if (CART_TOOLS.includes(name) && output?.lines) {
     return <CartCard cart={output as CartData} lookup={thread.lookup} onSend={onSend} disabled={disabled} />
   }
-  if ((name === "planCheckout" || name === "setShippingAddress") && output?.lines) {
+  if ((name === "planCheckout" || name === "setShippingAddress") && output?.lines && !output.pos) {
     return (
       <ContactShipping
         email={output.buyer?.email ?? thread.email}

@@ -42,6 +42,8 @@ env_for() {
   if [ "$SLOT" != 0 ] || [ "$STORYLINE_ID" != fashion-eur ]; then
     local k; k=$(pub_key); [ -n "$k" ] && export NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY="$k"
   fi
+  # POS channel key (storylines with "pos" channels; the shopper agent sends it on its UCP calls). Empty when absent.
+  local pk; pk=$(pos_key); [ -n "$pk" ] && export POS_PUBLISHABLE_KEY="$pk"
   return 0
 }
 
@@ -50,8 +52,11 @@ psql_db() { docker exec "$PG" psql -U "$(db_user)" -d "$1" -tAc "$2"; }
 # Publishable key of this slot's DB (never printed by callers).
 pub_key() {
   if [ "$SLOT" = 0 ] && [ "$STORYLINE_ID" = fashion-eur ]; then grep '^NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=' "$MAIN/apps/storefront/.env" | cut -d= -f2-
-  else psql_db "$DB" "select token from api_key where type='publishable' and revoked_at is null limit 1" 2>/dev/null || true; fi
+  else psql_db "$DB" "select token from api_key where type='publishable' and revoked_at is null and title<>'POS' order by created_at limit 1" 2>/dev/null || true; fi
 }
+
+# Publishable key of the POS sales channel in this slot's DB, empty if none (never printed by callers).
+pos_key() { psql_db "$DB" "select token from api_key where type='publishable' and revoked_at is null and title='POS' limit 1" 2>/dev/null || true; }
 
 code() { curl -s -o /dev/null -w '%{http_code}' "$@" || true; }
 # listening pid(s) on a port

@@ -9,6 +9,7 @@ import {
   parseLineItems,
   toUcpLineItems,
   toUcpProduct,
+  toMinorUnits,
   toUcpTotals,
   UCP_CART_FIELDS,
   UCP_PRODUCT_FIELDS,
@@ -17,6 +18,7 @@ import {
   UcpResult,
 } from "./ucp"
 import { HttpTypes } from "@medusajs/types"
+import { storyline } from "@lib/storyline"
 
 type Input = Record<string, unknown>
 
@@ -24,6 +26,34 @@ const CATALOG_SEARCH = "dev.ucp.shopping.catalog.search"
 const CATALOG_LOOKUP = "dev.ucp.shopping.catalog.lookup"
 const CART = "dev.ucp.shopping.cart"
 const CHECKOUT = "dev.ucp.shopping.checkout"
+
+// Counter sales (POS): a caller that sends the POS publishable key (same tools as web) gets its cart in the POS
+// sales channel, Counter pickup, the walk-in buyer and the store's own address unless it gave its own email.
+const posKeyOf = (request: Request) => {
+  const posKey = process.env.POS_PUBLISHABLE_KEY
+  const given = request.headers.get("x-publishable-api-key")
+  return posKey && given === posKey ? posKey : undefined
+}
+
+const applyCounterSale = async (cart: HttpTypes.StoreCart) => {
+  const update: HttpTypes.StoreUpdateCart = {}
+  if (!cart.email) update.email = `walkin@${storyline.id}.local`
+  if (!cart.shipping_address?.address_1) {
+    const address = storyline.store?.address
+    update.shipping_address = {
+      address_1: address?.street ?? storyline.brand.storeName,
+      city: address?.city ?? storyline.region.name,
+      postal_code: address?.postalCode ?? "000000",
+      country_code: cartCountryCode(cart),
+    }
+  }
+  if (Object.keys(update).length) await sdk.store.cart.update(cart.id, update)
+  if (!cart.shipping_methods?.length) {
+    const { shipping_options } = await sdk.store.fulfillment.listCartOptions({ cart_id: cart.id })
+    const pickup = shipping_options.find((o) => o.name === "Counter pickup")
+    if (pickup) await sdk.store.cart.addShippingMethod(cart.id, { option_id: pickup.id })
+  }
+}
 
 const MAX_SEARCH_LIMIT = 50
 const MAX_LOOKUP_IDS = 50
@@ -253,7 +283,7 @@ export const createCart = async (
   let cartId: string
   try {
     cartId = await withIdempotency(idempotencyKey, "cart", () =>
-      createCartWithItems(resolved.region.id, items)
+      createCartWithItems(resolved.region.id, items, posKeyOf(request))
     )
   } catch {
     return itemUnavailable(CART)
@@ -403,6 +433,9 @@ const toUcpCheckoutBody = async (request: Request, cart: HttpTypes.StoreCart) =>
           methods: [
             {
               type: "shipping",
+              selected_option: cart.shipping_methods?.[0]
+                ? { name: cart.shipping_methods[0].name, amount: toMinorUnits(cart.shipping_methods[0].total ?? cart.shipping_methods[0].amount, cart.currency_code) }
+                : undefined,
               destinations: [
                 {
                   first_name: address.first_name ?? undefined,
@@ -473,7 +506,7 @@ export const createCheckout = async (
 
     try {
       cartId = await withIdempotency(idempotencyKey, "checkout", () =>
-        createCartWithItems(resolved.region.id, items)
+        createCartWithItems(resolved.region.id, items, posKeyOf(request))
       )
     } catch {
       return itemUnavailable(CHECKOUT)
@@ -485,6 +518,7 @@ export const createCheckout = async (
 
   const error = await applyCheckoutDetails(cart, input)
   if (error) return error
+  if (posKeyOf(request)) await applyCounterSale((await retrieveCart(cart.id)) ?? cart)
 
   const updated = await retrieveCart(cart.id)
   return updated
