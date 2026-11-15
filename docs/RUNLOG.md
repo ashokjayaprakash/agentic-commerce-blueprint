@@ -405,3 +405,26 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
 - Decisions: SDK 1.3.0 speaks A2A v1.0 (not 0.3); `input-required` ends the SDK's request loop, so the finished task is written to the task store directly;
   `skill` field in the DataPart selects quote/counter/order; counter carries `delivery_days` to name the offer; the human's edits are not clamped, the model's are.
 - Open: Sri Balaji's timeout path (90 s) is checked in G3 with the full run.
+
+## G3 — Merchant side over A2A (2026-11-15)
+
+- Changed (backend): new `lib/restock/a2a.ts` (A2A client: cards, `send`, poll `input-required`, reset), `lib/restock/merchant-llm.ts`
+  (Sarvam via `fetch`, fixture persona/timeout), `lib/restock/engine.ts` rewritten (discover from `SUPPLIER_AGENT_URLS` filtered by the approved list,
+  parallel `quote`, bargain on the offer `decide` would pick within `negotiation.maxRounds/openingDiscountPct`, `order` on approve and PO `placed` on `confirmed`,
+  `RunLog` persists `thread` and `distributors` inside `restock_run.decisions`, `runView` per TRD 16.3), `decide.ts` (summary phrases from the
+  storyline fixture, `periodDays`), `purchase-orders.ts` and `api/merchant/forecast` (settings via `getRestockSettings`), `kirana/catalog.ts`
+  (`priceTrend(prices, bandPct)`), `reset.ts` (calls each agent's `/console/reset`), `audit.ts` (one `distributor` actor), `api/merchant/restock/**`
+  (no `autoReplyA`; approve answers 502 when an agent does not confirm), `api/middlewares.ts` and `merchant-auth.ts` (`/distributors` guard gone),
+  `@a2a-js/sdk` dependency, `.env.template`. Deleted: `negotiate.ts`, `api/distributors/{a,b}`, old `/distributor/[token]` page.
+  Unit test: negotiate tests removed, `decide` expectations unchanged.
+- Changed (storefront/voice, counter only): `A auto-reply` switch and `autoReplyA` removed from the counter page and `/api/counter`; the card links to each
+  distributor's console (`distributors[]`); `apps/voice/src/counter.ts` trimmed view carries `distributors` instead of `distributor_a_url`.
+- Checks (slot 2, kirana-inr): `act test` 27 passed; backend/storefront/voice `tsc` clean apart from the known baseline; reset -> `POST /merchant/restock` ->
+  Sri Balaji `waiting_approval`, Chennai `quoted`; approve Balaji via `/console/tasks/:id/approve` -> bargaining (3 rounds each, e.g. sugar 2550 -> 2525,
+  oil 174 -> 168, atta 255 -> 252, never below the floors) -> `awaiting_approval`, total 12,610 within the 15,000 limit, tea upsell declined -> `POST .../approve` ->
+  two POs `placed`, both consoles list the order.
+- Decisions: the SDK is ESM-only for TypeScript, so the backend loads it with `import()` and `with { "resolution-mode": "import" }` type imports;
+  distributor kind and sku set come from the fixtures folder, name from the agent card; thread/distributors live in `decisions` JSON (no migration);
+  `a_token`/`auto_reply_a` columns stay in the model, unused; merchant bargains only on the single offer `decide` would pick per item; the admin Restock page
+  (lane 2) still posts `autoReplyA` and reads `distributor_a_url`, both harmless/undefined.
+- Open: none for G3 beyond lane 2's admin page reading the new `distributors`/`thread`.

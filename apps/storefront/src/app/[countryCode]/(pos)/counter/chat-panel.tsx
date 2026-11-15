@@ -20,7 +20,7 @@ export type RestockRun = {
   status: string
   summary_text: string | null
   summary_speech: string | null
-  distributor_a_url: string | null
+  distributors: Array<{ id: string; name: string; console_url: string }>
   result: { totals?: { total: number } } | null
   purchase_orders: Array<{ distributor_id: string; total: number; status: string }>
 }
@@ -249,15 +249,11 @@ export const ChatPanel = ({
                   Admin Restock page
                 </a>
               ) : null}
-              {restock.run?.distributor_a_url ? (
-                <a
-                  href={restock.run.distributor_a_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Distributor A page
+              {(restock.run?.distributors ?? []).map((d) => (
+                <a key={d.id} href={d.console_url} target="_blank" rel="noreferrer">
+                  {d.name} console
                 </a>
-              ) : null}
+              ))}
             </span>
           </div>
         ) : null}

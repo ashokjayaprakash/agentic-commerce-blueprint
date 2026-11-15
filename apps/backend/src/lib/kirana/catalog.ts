@@ -76,11 +76,12 @@ export async function loadShop(container: MedusaContainer): Promise<ShopVariant[
 
 export type Trend = "rising" | "falling" | "stable" | "unknown"
 
-/** Last purchase price against the first; within +-2% is stable. */
-export function priceTrend(prices: number[]): Trend {
+/** Last purchase price against the first; within +-`bandPct` percent is stable. */
+export function priceTrend(prices: number[], bandPct: number): Trend {
   if (prices.length < 2 || !prices[0]) return "unknown"
   const change = prices[prices.length - 1] / prices[0] - 1
-  return change > 0.02 ? "rising" : change < -0.02 ? "falling" : "stable"
+  const band = bandPct / 100
+  return change > band ? "rising" : change < -band ? "falling" : "stable"
 }
 
 /** Whole days the stock lasts at the average daily sales; null when nothing is sold. */

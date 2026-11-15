@@ -40,6 +40,9 @@ importers:
 
   apps/backend:
     dependencies:
+      '@a2a-js/sdk':
+        specifier: 1.3.0
+        version: 1.3.0(@grpc/grpc-js@1.14.4)(express@4.22.2)(kysely@0.29.7)(pg@8.23.0)
       '@act/core':
         specifier: workspace:*
         version: link:../../packages/core

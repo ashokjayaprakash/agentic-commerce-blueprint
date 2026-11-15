@@ -3,13 +3,14 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type AgentTrustModuleService from "../../modules/agent-trust/service"
 import type KiranaOpsModuleService from "../../modules/kirana-ops/service"
 import { storyline } from "../storyline"
+import { resetAgents } from "./a2a"
 import { type CatalogFixture, fixture, seedLostSales } from "./fixtures"
 
-const DEMO_ACTORS = ["counter", "procurement", "distributor-a", "distributor-b"]
+const DEMO_ACTORS = ["counter", "procurement", "distributor", "distributor-a", "distributor-b"]
 
 /**
  * Demo reset (TRD 10): stock back to the fixture values, reservations and open POS carts cleared, lost sales
- * re-seeded, restock tables and the demo audit events emptied.
+ * re-seeded, restock tables and the demo audit events emptied, every distributor agent reset.
  */
 export async function resetDemo(c: MedusaContainer) {
   const query = c.resolve(ContainerRegistrationKeys.QUERY)
@@ -54,5 +55,6 @@ export async function resetDemo(c: MedusaContainer) {
     await ids(trust.listAuditEvents({ agent_client_id: DEMO_ACTORS }, { select: ["id"], take: null }))
   )
   await seedLostSales(c, catalog, () => {})
+  await resetAgents()
   return { storyline: storyline.id }
 }

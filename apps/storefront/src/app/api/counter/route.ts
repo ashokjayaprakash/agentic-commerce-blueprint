@@ -38,7 +38,7 @@ type RunView = {
   status: string
   summary_text: string | null
   summary_speech: string | null
-  distributor_a_url: string | null
+  distributors: Array<{ id: string; name: string; console_url: string }>
   result: { totals?: { total: number; saving: number } } | null
   purchase_orders: Array<{ distributor_id: string; total: number; status: string }>
 }
@@ -49,7 +49,7 @@ const slimRun = (r: RunView) => ({
   status: r.status,
   summary_text: r.summary_text,
   summary_speech: r.summary_speech,
-  distributor_a_url: r.distributor_a_url,
+  distributors: r.distributors.map((d) => ({ id: d.id, name: d.name, console_url: d.console_url })),
   result: r.result && { totals: r.result.totals },
   purchase_orders: r.purchase_orders.map((p) => ({
     distributor_id: p.distributor_id,
@@ -82,7 +82,6 @@ export async function POST(req: NextRequest) {
     lines?: Line[]
     checkout_id?: string
     run_id?: string
-    autoReplyA?: boolean
   }
   try {
     switch (body.action) {
@@ -145,7 +144,7 @@ export async function POST(req: NextRequest) {
       }
       case "restock":
         return NextResponse.json(
-          (await ucpPost("/merchant/restock", { autoReplyA: body.autoReplyA ?? true })).data
+          (await ucpPost("/merchant/restock", {})).data
         )
       case "approve": // the card's Approve button (voice approval goes through the worker)
         return NextResponse.json(

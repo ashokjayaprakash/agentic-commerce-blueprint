@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
-import { RunStateError, placeRun, runView } from "../../../../../lib/restock/engine"
+import { OrderError, RunStateError, placeRun, runView } from "../../../../../lib/restock/engine"
 import { MandateError } from "../../../../../lib/restock/purchase-orders"
 import { storyline } from "../../../../../lib/storyline"
 
@@ -31,6 +31,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   } catch (err) {
     if (err instanceof RunStateError) {
       res.status(409).json({ type: "invalid_state", message: err.message })
+    } else if (err instanceof OrderError) {
+      res.status(502).json({ type: "order_failed", message: err.message })
     } else if (err instanceof MandateError) {
       res.status(403).json({ type: "mandate_violation", problems: err.check.problems })
     } else {
