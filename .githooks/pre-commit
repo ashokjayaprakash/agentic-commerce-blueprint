@@ -13,17 +13,18 @@ else
   echo "pre-commit: warning: gitleaks not installed, secret scan skipped" >&2
 fi
 
-# 2. eslint + prettier per app on staged code files
+# 2. eslint + prettier per app on staged code files: warn only (act check enforces the lint baselines;
+#    the imported code has pre-existing lint errors and was never prettier-formatted)
 staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|mjs)$' | grep -Ev '(^|/)(node_modules|\.next|dist)/' || true)
 for app in $(echo "$staged" | grep -E '^apps/[^/]+/' | cut -d/ -f2 | sort -u); do
   files=$(echo "$staged" | grep "^apps/$app/" | sed "s#^apps/$app/##")
   # shellcheck disable=SC2086
-  (cd "apps/$app" && pnpm exec eslint $files && pnpm exec prettier --check $files) || fail=1
+  (cd "apps/$app" && pnpm exec eslint $files && pnpm exec prettier --check $files) || echo "! lint/format warnings in apps/$app (not blocking; run scripts/act check)"
 done
 rootfiles=$(echo "$staged" | grep -Ev '^apps/' || true)
 if [ -n "$rootfiles" ]; then
   # shellcheck disable=SC2086
-  (pnpm exec eslint $rootfiles && pnpm exec prettier --check $rootfiles) || fail=1
+  (pnpm exec eslint $rootfiles && pnpm exec prettier --check $rootfiles) || echo "! lint/format warnings in root files (not blocking)"
 fi
 
 # 3. warn: new process.env.X not in the app's .env.template
