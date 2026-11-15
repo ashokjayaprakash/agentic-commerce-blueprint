@@ -2,6 +2,7 @@ import { configureStoreSearch, defineMiddlewares } from '@medusajs/framework/htt
 import { agentGateway } from '../lib/agent-gateway'
 import { oauthHandler } from '../lib/oauth-handler'
 import { posChannel } from '../lib/pos-channel'
+import { merchantAuth } from '../lib/merchant-auth'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -19,6 +20,8 @@ export default defineMiddlewares({
       matcher,
       middlewares: [posChannel],
     })),
+    // Merchant routes (counter shop): first-party agent key or the POS publishable key.
+    { matcher: '/merchant', middlewares: [merchantAuth] },
     // Better Auth (OAuth authorization server). Deliberately not behind the
     // agent gateway: sign-in and token traffic must not be rate limited as anonymous.
     {

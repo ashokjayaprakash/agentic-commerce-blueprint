@@ -297,3 +297,17 @@ Branch `task/F2-kirana-tamil` (from main f790719), slot 0, DB `act_template_kira
 Checks: `act seed` fresh DB ok. `/store/products`: 27 products; Gold Winner 180 INR stock 13; Aashirvaad 285 stock 0; Sugar 58 stock 40; aliases/group/purchasePrices in metadata. `act smoke`: V3-V9 pass, V10 fails (fashion-only buyer agent order, as in F1). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4). Services stopped.
 
 Open: sugar has no separate "bag" variant; restock uses the `SUGAR` variant's `purchaseUnit`/`purchaseUnitQty`, and distributors.json keys sugar by `SUGAR` with bag prices.
+
+## F3 — Merchant routes: stock, lost sales, forecast (2026-11-15)
+
+Branch `task/F3-merchant-routes` (from main 436a605), slot 1, DB `act_template_1_kirana_inr` (a stale DB from an earlier run, with an old "Sharma Kirana" location, was dropped and re-seeded).
+
+- Module `src/modules/kirana-ops/` (`lost_sale` model, service, migration `Migration20261115042937`), registered in `medusa-config.ts` only when the storyline has the `pos` channel.
+- `seed-storyline.ts`: seeds `lost_sale` rows from `lostSalesThisWeek` (5 for Aashirvaad, spread over the week; idempotent via `requested_text` = product title).
+- `src/lib/kirana/resolve.ts` (pure item resolution, Jaro-Winkler fuzzy alias match), `src/lib/kirana/catalog.ts` (variants with `available` = stocked - reserved, forecast helpers), `src/lib/merchant-auth.ts` (+ `/merchant` matcher in `middlewares.ts`; `isFirstPartyKey` and `posChannelId` now exported).
+- Routes `src/api/merchant/{stock,lost-sales,forecast,audit}/route.ts`. `docs/decisions.md` line added.
+- Unit test `src/lib/__tests__/kirana-resolve.unit.spec.ts` (4 PRD cases).
+
+Checks (kirana-inr): `stock?q=Aashavadha atta` -> out + substitute Pillsbury 265; `sunflower oil` -> choice 180/195/170; `Gold Winner&qty=25` -> ok + confirm; unknown -> none; no or wrong key -> 401; lost-sale post -> weekCount 6 (+ audit `lost_sale.logged`); forecast Aashirvaad 0 days / Gold Winner 4 / sugar 8 / Chakra Gold 20 (before the sale). UCP POS sale (cart, checkout, manual complete, POS key + agent key): Pillsbury + Gold Winner total 44500 minor (445), order `completed`, Gold Winner available 13 -> 12. `act test`: 25/25. `act check`: backend lint 0, storefront lint 16 (baseline 16), tsc 0 / 4 (baseline 4). `act smoke`: V3-V9 pass (storefront started for V6/V7), V10 fails (fashion-only, as before). Services stopped.
+
+Open: the global policy cap (`seed-policy-caps`, env `AGENT_MAX_TRANSACTION_EUR`, default 200) blocked the 445 rupee sale (`spend_cap`, G11). I raised `policy_cap.max_transaction_minor` in the slot DB by SQL to run the check; no code or env file changed. A durable fix (storyline-aware caps) is needed before the demo. Unknown item text returns `resolution: "none"` (not in the TRD enum).

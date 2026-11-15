@@ -36,7 +36,7 @@ const storeAddress = (): Address => {
   }
 }
 
-const posChannelId = async (req: MedusaRequest): Promise<string | undefined> => {
+export const posChannelId = async (req: MedusaRequest): Promise<string | undefined> => {
   const key = req.headers["x-publishable-api-key"]
   if (typeof key !== "string" || !key) {
     return undefined

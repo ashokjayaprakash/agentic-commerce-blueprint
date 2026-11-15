@@ -98,7 +98,7 @@ function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest()
 }
 
-function isFirstPartyKey(req: MedusaRequest): boolean {
+export function isFirstPartyKey(req: MedusaRequest): boolean {
   const expected = process.env.AGENT_FIRST_PARTY_KEY
   const authorization = req.headers.authorization
   if (!expected || !authorization?.startsWith("Agent ")) return false
