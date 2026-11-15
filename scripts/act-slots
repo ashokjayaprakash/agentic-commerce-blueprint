@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# slots: list slot claims; --prune frees claims whose worktree is gone
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+d="$COMMON/act-slots"; mkdir -p "$d"
+echo "slot 0 (main) $MAIN  backend 9000 storefront 8000 db act_template"
+for n in 1 2 3; do
+  p=$(cat "$d/$n" 2>/dev/null || true); [ -n "$p" ] || continue
+  if [ -d "$p" ]; then s=live; else s=stale; [ "${1:-}" = --prune ] && { rm -f "$d/$n"; s=pruned; }; fi
+  echo "slot $n ($s) $p  backend $((9000+n)) storefront $((8000+n)) db act_template_$n"
+done

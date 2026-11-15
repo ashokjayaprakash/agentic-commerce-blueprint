@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# run: start backend/storefront/mcp/all on this slot's ports; "run stop" stops them
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+what=${1:-all}; mkdir -p "$LOGS"
+
+stop_svc() { # stop_svc <name> <port>: kill only listeners whose cwd is this checkout
+  local pid
+  for pid in $(listeners "$2"); do owned "$pid" && { pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; }; done
+  if [ -f "$LOGS/$1.pid" ]; then
+    pkill -P "$(cat "$LOGS/$1.pid")" 2>/dev/null || true; kill "$(cat "$LOGS/$1.pid")" 2>/dev/null || true; rm -f "$LOGS/$1.pid"
+  fi
+  until [ -z "$(listeners "$2")" ]; do sleep 1; done
+}
+
+start_svc() { # start_svc <name> <port> <health-url> <dir> <cmd...>
+  local name=$1 port=$2 url=$3 dir=$4; shift 4
+  stop_svc "$name" "$port"
+  ( env_for "$name"; cd "$ROOT/$dir"; exec nohup "$@" > "$LOGS/$name.log" 2>&1 ) &
+  echo $! > "$LOGS/$name.pid"
+  local i=0
+  until [ "$(code "$url")" = 200 ]; do
+    i=$((i+1)); [ $i -gt 180 ] && { echo "✗ $name did not become healthy; tail $LOGS/$name.log" >&2; exit 1; }
+    sleep 1
+  done
+  echo "$name → http://localhost:$port · storyline=$STORYLINE_ID · slot=$SLOT · branch=$BRANCH"
+}
+
+if [ "$what" = stop ]; then
+  stop_svc backend "$BP"; stop_svc storefront "$SP"; echo "stopped slot $SLOT services"; exit 0
+fi
+"$(dirname "$0")/act-preflight" >/dev/null || { "$(dirname "$0")/act-preflight"; exit 1; }
+case "$what" in backend|storefront|mcp|all) ;; *) echo "usage: act run [backend|storefront|mcp|all|stop]" >&2; exit 2;; esac
+if [ "$what" = backend ] || [ "$what" = all ]; then
+  start_svc backend "$BP" "http://localhost:$BP/health" apps/backend pnpm exec medusa develop
+fi
+if [ "$what" = storefront ] || [ "$what" = all ]; then
+  start_svc storefront "$SP" "http://localhost:$SP/.well-known/ucp" apps/storefront pnpm exec next dev -p "$SP"
+fi
+# MCP (apps/mcp) is a stdio server with no listening port: nothing to start (slot port $MP is reserved).
+[ "$what" = mcp ] && echo "mcp: stdio server, no port to start (reserved $MP)"
+exit 0

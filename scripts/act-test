@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# test: backend unit tests; "test all" adds the HTTP integration suite
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+cd "$ROOT/apps/backend"
+( env_for backend; pnpm run test:unit )
+if [ "${1:-}" = all ]; then ( env_for backend; pnpm run test:integration:http ); fi

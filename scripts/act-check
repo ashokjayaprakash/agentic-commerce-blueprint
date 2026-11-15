@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# check: lint and tsc for both apps against the baselines (exit 0 at or under baseline)
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+fail=0
+errs() { sed -nE 's/.*\(([0-9]+) errors?,.*/\1/p' | tail -1; }
+cd "$ROOT/apps/backend"
+if ( env_for backend; pnpm lint ) > /tmp/act-be-lint.log 2>&1; then echo "✓ backend lint (0 errors)"; else echo "✗ backend lint (see /tmp/act-be-lint.log)"; fail=1; fi
+cd "$ROOT/apps/storefront"
+( pnpm lint > /tmp/act-sf-lint.log 2>&1 ) || true
+n=$(errs < /tmp/act-sf-lint.log); n=${n:-0}
+[ "$n" -le 16 ] && echo "✓ storefront lint ($n errors, baseline 16)" || { echo "✗ storefront lint ($n errors > 16)"; fail=1; }
+( pnpm exec tsc --noEmit > /tmp/act-sf-tsc.log 2>&1 ) || true
+n=$(grep -c 'error TS' /tmp/act-sf-tsc.log || true)
+[ "$n" -eq 0 ] && echo "✓ storefront tsc (0 errors)" || { echo "✗ storefront tsc ($n errors)"; fail=1; }
+git -C "$ROOT" checkout -- apps/storefront/tsconfig.tsbuildinfo 2>/dev/null || true
+cd "$ROOT/apps/backend"
+( pnpm exec tsc --noEmit > /tmp/act-be-tsc.log 2>&1 ) || true
+n=$(grep -c 'error TS' /tmp/act-be-tsc.log || true)
+[ "$n" -le 4 ] && echo "✓ backend tsc ($n errors, baseline 4)" || { echo "✗ backend tsc ($n errors > 4)"; fail=1; }
+exit $fail
