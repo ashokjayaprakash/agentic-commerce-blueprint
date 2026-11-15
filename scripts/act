@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# act: dispatcher for the factory scripts
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+cmd=${1:-help}; shift || true
+if [ "$cmd" = help ] || [ "$cmd" = -h ]; then
+  echo "usage: act <command> [args]"
+  for f in "$dir"/act-*; do printf '  %-11s %s\n' "${f##*/act-}" "$(sed -n '2s/^# *[a-z]*: *//p' "$f")"; done
+  exit 0
+fi
+[ -x "$dir/act-$cmd" ] || { echo "act: unknown command '$cmd' (try 'act help')" >&2; exit 2; }
+exec "$dir/act-$cmd" "$@"

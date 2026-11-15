@@ -48,3 +48,30 @@
 - V14 is unverified (see the table).
 
 Logs are in `.factory/logs/` (gitignored).
+
+## A2 — act scripts (2026-11-15)
+
+**Changed:** new `scripts/act` (dispatcher, `act help` reads each script's line-2 comment), `scripts/_lib.sh` (slot claim in `$(git common dir)/act-slots/N`, ports, DB name, per-service env), and `act-slots`, `act-preflight`, `act-run`, `act-seed`, `act-check`, `act-test`, `act-smoke`, `act-setup`, `act-statusline`. No other files touched.
+
+**Design notes**
+- `act run` sources the main checkout's `apps/<svc>/.env` into the child process only, then exports the slot overrides (PORT, DATABASE_URL db name, STORE/AUTH/ADMIN_CORS, PUBLIC_ORIGIN, STOREFRONT_URL, NEXT_PUBLIC_MEDUSA_BACKEND_URL, NEXT_PUBLIC_BASE_URL, BACKEND_URL for the buyer agent). Slot N>0 reads its DB's publishable key via `docker exec dtc-postgres psql` into a variable (never printed).
+- Backend starts with `pnpm exec medusa develop` (PORT env), storefront with `pnpm exec next dev -p <port>`. Logs in `.factory/logs/<service>.log`, pids in `.factory/logs/<service>.pid`.
+- `act seed` follows the A1 order; it boots the backend itself and waits for `[Search] Seeded "product"` (continues after 90 s if the line never shows, e.g. on a rerun). Each rerun adds two return orders.
+- `act smoke` V10: the buyer agent reads `../../backend/.env` for the Stripe key, which a worktree lacks; smoke symlinks the main checkout's file for the run and removes it after. The agent's key-directory port is fixed at 8787 (seeded in the agent registry), so V10 cannot run on two slots at the same moment.
+- A fresh worktree needs `act setup` (pnpm install) before `act seed`.
+
+**Checks**
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| V2 | pass (partial) | `act preflight` exit 0 on slot 0; the `STORYLINE=nope` failure is a TODO until B1 (no loader yet) |
+| V3-V10 | pass | `act smoke` 17/17 on slot 0 and on slot 1 |
+| V15 | pass | `act test` 21/21 |
+| V17 | pass | `act check`: backend lint 0 errors, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4) |
+| V20a | pass | worktree slot 1: `act seed` built `act_template_1`; `act run all` on 9001/8001 while slot 0 ran on 9000/8000; `act smoke` passed on both |
+
+**Open**
+- `apps/mcp` is a stdio server with no listening port, so `act run mcp` only prints a note (port 7000+N is reserved, unused).
+- Storyline validation in `act preflight` is a TODO for B1.
+- `act test all` runs `test:integration:http` only (the modules suite finds no tests).
+- DB `act_template_1` was left in place.

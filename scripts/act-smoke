@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# smoke: V3-V10 pass/fail lines against this slot's running services (exit 1 if any fail)
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+B=http://localhost:$BP; S=http://localhost:$SP; fail=0
+res() { if [ "$2" = ok ]; then echo "✓ $1"; else echo "✗ $1"; fail=1; fi; }
+eq() { [ "$2" = "$3" ] && res "$1" ok || res "$1 (got $2)" no; }
+eq "V3 backend /health" "$(code $B/health)" 200
+eq "V3 storefront /.well-known/ucp" "$(code $S/.well-known/ucp)" 200
+eq "V4 backend /.well-known/ucp" "$(code $B/.well-known/ucp)" 200
+eq "V4 backend /.well-known/acp.json" "$(code $B/.well-known/acp.json)" 200
+PK=$(pub_key)
+r=$(curl -s -H "x-publishable-api-key: $PK" "$B/store/products?limit=1" || true)
+echo "$r" | grep -q '"products":\[{' && res "V5 store products" ok || res "V5 store products" no
+r=$(curl -s -X POST $S/ucp/v1/catalog/search -H 'Content-Type: application/json' -d '{"query":"shirt"}' || true)
+echo "$r" | grep -qiE '"(id|title|name)"' && res "V6 catalog search" ok || res "V6 catalog search" no
+for p in /.well-known/poppy.json /.well-known/oauth-authorization-server/oauth /poppy/openapi.json \
+  /.well-known/ai-catalog.json /.well-known/http-message-signatures-directory /auth.md /robots.txt /oauth-ui/sign-in; do
+  eq "V7 $p" "$(code $S$p)" 200; done
+eq "V8 /oauth/ok" "$(code $B/oauth/ok)" 200
+curl -s $B/.well-known/ucp > /dev/null
+b=$(curl -s -X POST $B/ucp/checkout-sessions/x/complete || true)
+{ grep -q 'decision principal=anonymous' "$LOGS/backend.log" && echo "$b" | grep -q anonymous_checkout; } \
+  && res "V9 anonymous gateway" ok || res "V9 anonymous gateway" no
+# the buyer agent reads apps/backend/.env for the Stripe key; worktrees have none, so link it for the run
+link=0; [ -e "$ROOT/apps/backend/.env" ] || { ln -s "$MAIN/apps/backend/.env" "$ROOT/apps/backend/.env"; link=1; }
+out=$( (cd "$ROOT"; BACKEND_URL=$B pnpm --dir apps/buyer-agent start 2>&1) ) || true
+[ $link = 1 ] && rm -f "$ROOT/apps/backend/.env"
+{ echo "$out" | grep -q 'order_' && grep -q 'decision principal=verified' "$LOGS/backend.log"; } \
+  && res "V10 buyer agent order" ok || res "V10 buyer agent order" no
+exit $fail

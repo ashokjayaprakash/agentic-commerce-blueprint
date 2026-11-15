@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# statusline: print model, ctx, branch, slot, storyline, ports and cost from Claude Code JSON on stdin
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+in=$(cat)
+if command -v jq >/dev/null; then
+  fields=$(echo "$in" | jq -r '[.model.display_name // "?", .workspace.current_dir // ".", ((.context_window.used_percentage // 0)|floor), (.cost.total_cost_usd // 0)] | @tsv')
+else
+  fields=$(echo "$in" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log([j.model?.display_name??"?",j.workspace?.current_dir??".",Math.floor(j.context_window?.used_percentage??0),j.cost?.total_cost_usd??0].join("\t"))})')
+fi
+IFS=$'\t' read -r model dir ctx cost <<< "$fields"
+cd "$dir" 2>/dev/null || true
+. "$here/_lib.sh"
+up() { if [ -n "$(listeners "$1")" ]; then echo "●$1"; else echo "○$1"; fi; }
+printf '%s · ctx %s%% · %s · slot %s · %s · %s %s · $%.2f\n' "$model" "$ctx" "$BRANCH" "$SLOT" "$STORYLINE_ID" "$(up $BP)" "$(up $SP)" "$cost"

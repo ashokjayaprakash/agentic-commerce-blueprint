@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# setup: enable git hooks (if present), make scripts executable, pnpm install
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+cd "$ROOT"
+[ -d .githooks ] && git config core.hooksPath .githooks
+chmod +x scripts/*
+pnpm install

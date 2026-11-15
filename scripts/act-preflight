@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# preflight: check Postgres, model, env names and ports for this slot (exit 1 on failure)
+set -euo pipefail
+. "$(dirname "$0")/_lib.sh"
+bad=0
+ok() { echo "✓ $1"; }
+no() { echo "✗ $1"; bad=1; }
+docker exec "$PG" pg_isready -q 2>/dev/null && ok "postgres ($PG)" || no "postgres not reachable: docker start $PG"
+if curl -s localhost:11434/api/tags | grep -q 'gemma4:latest'; then ok "model: ollama gemma4:latest"
+elif [ -n "$(grep -h '^ANTHROPIC_API_KEY=' "$MAIN"/apps/*/.env 2>/dev/null)" ] || [ -n "${ANTHROPIC_API_KEY:-}" ]; then ok "model: ANTHROPIC_API_KEY set"
+else no "model: no ollama gemma4:latest and no ANTHROPIC_API_KEY"; fi
+miss=""
+for n in AGENT_FIRST_PARTY_KEY AGENT_ALLOW_LOCAL_DIRECTORIES BETTER_AUTH_SECRET PUBLIC_ORIGIN STRIPE_API_KEY; do
+  grep -q "^$n=" "$MAIN/apps/backend/.env" 2>/dev/null || miss="$miss backend:$n"; done
+for n in AGENT_FIRST_PARTY_KEY AGENT_WBA_SIGNING_KEY PUBLIC_ORIGIN MODEL_PROVIDER AGENT_AUTONOMY_LEVEL; do
+  grep -q "^$n=" "$MAIN/apps/storefront/.env" 2>/dev/null || miss="$miss storefront:$n"; done
+[ -z "$miss" ] && ok "env names present" || no "env names missing:$miss"
+# TODO(B1): validate the active storyline ($STORYLINE_ID) once the loader exists.
+for p in $BP $SP; do
+  pids=$(listeners "$p"); free=1
+  for pid in $pids; do owned "$pid" || free=0; done
+  [ $free = 1 ] && ok "port $p free or ours" || no "port $p is used by another checkout/process"
+done
+exit $bad
