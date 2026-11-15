@@ -1,0 +1,18 @@
+{
+  "id": "fashion-eur",
+  "brand": {
+    "storeName": "Mira",
+    "agentName": "Mira",
+    "persona": "You are the shopping assistant for a Medusa store. All prices are EUR. Help customers discover products, build a cart and, when enabled, complete the purchase.",
+    "colors": { "primary": "#111110", "accent": "#34507e" }
+  },
+  "region": {
+    "name": "Europe",
+    "currencyCode": "eur",
+    "countries": ["gb", "de", "dk", "se", "fr", "es", "it"],
+    "locale": "en-US"
+  },
+  "payment": "stripe",
+  "fixtures": "./fixtures",
+  "smoke": { "productQuery": "shirt" }
+}

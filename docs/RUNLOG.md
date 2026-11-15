@@ -148,3 +148,11 @@ Services (stopped after the gate):
 - storefront → http://localhost:8000 · storyline=fashion-eur · slot=0 · branch=main
 - backend → http://localhost:9001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
 - storefront → http://localhost:8001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
+
+## B1 — Storyline loader (2026-11-15)
+
+Changed: `packages/core/` (`@act/core`: zod `storylineSchema`, `Storyline`, `loadStoryline()`, agent registry schema; tsc to `dist/` via `build`/`prepare`), `storylines/fashion-eur/{storyline.json,smoke.md,fixtures/.gitkeep}`, `pnpm-workspace.yaml` (`packages/*`), `apps/{backend,storefront}/package.json` (`@act/core` workspace dep), `pnpm-lock.yaml`, `apps/backend/src/lib/storyline.ts`, `apps/storefront/src/lib/storyline.ts`, `apps/storefront/src/lib/util/site.ts` (`STORE_NAME` from the manifest, same value), `apps/backend/medusa-config.ts` (boot log `storyline=<id>`), `scripts/act-preflight` (storyline check), `docs/decisions.md` (new).
+
+Checks (slot 1): `act preflight` pass incl. `✓ storyline: fashion-eur`; `STORYLINE=nope act preflight` exit 1 with the error listing available ids; backend log shows `storyline=fashion-eur`; `act smoke` V3-V10 all pass; `act test` unit 21/21; `act check` backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4).
+
+Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so the boot log lives in `medusa-config.ts`. ESLint `no-restricted-imports` deferred (see decisions.md).
