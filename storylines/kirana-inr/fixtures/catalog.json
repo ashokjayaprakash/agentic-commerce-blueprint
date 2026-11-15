@@ -32,6 +32,7 @@
           "avgDailySales": 2,
           "salesShare": 0.7,
           "reorderQty": 10,
+          "purchaseUnit": "pack",
           "purchasePrices": [
             250,
             252,
@@ -88,6 +89,7 @@
           "avgDailySales": 3,
           "salesShare": 0.43,
           "reorderQty": 30,
+          "purchaseUnit": "pouch",
           "purchasePrices": [
             168,
             171,

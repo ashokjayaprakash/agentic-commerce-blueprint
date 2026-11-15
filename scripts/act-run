@@ -54,7 +54,11 @@ if [ "$what" = voice ]; then
   # LiveKit dev server (keys from LIVEKIT_KEYS, default devkey/secret), then the worker that joins its rooms.
   [ "$(node -p "!!require('$ROOT/storylines/$STORYLINE_ID/storyline.json').voice")" = true ] \
     || { echo "✗ storyline $STORYLINE_ID has no voice settings (try STORYLINE=kirana-inr)" >&2; exit 1; }
-  start_svc livekit "$LP" "http://localhost:$LP" . livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --port "$LP" \
+  # Default: loopback only (headless Chrome works). Real Chrome needs a LAN address: LIVEKIT_NODE_IP=<ip> or auto (en0).
+  node_ip=${LIVEKIT_NODE_IP:-}; [ "$node_ip" = auto ] && node_ip=$(ipconfig getifaddr en0 || true)
+  if [ -n "$node_ip" ]; then lk_bind=(--bind 127.0.0.1 --bind "$node_ip" --node-ip "$node_ip"); echo "livekit: LAN mode, node ip $node_ip"
+  else lk_bind=(--bind 127.0.0.1 --node-ip 127.0.0.1); echo "livekit: loopback mode (set LIVEKIT_NODE_IP=auto for real Chrome)"; fi
+  start_svc livekit "$LP" "http://localhost:$LP" . livekit-server --dev "${lk_bind[@]}" --port "$LP" \
     --rtc.tcp_port $((LP + 10)) --udp-port $((LP + 15))
   start_svc voice "$VP" "http://localhost:$VP" apps/voice pnpm exec tsx src/main.ts start
 fi
