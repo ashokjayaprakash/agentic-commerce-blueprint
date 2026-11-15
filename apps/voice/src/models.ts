@@ -32,8 +32,10 @@ export const buildModels = (): Models => {
         stt: new sarvam.STT({
           apiKey: config.sarvamApiKey,
           model: config.sarvamSttModel as "saaras:v3",
-          languageCode: "ta-IN",
-          mode: "codemix",
+          languageCode: storyline.voice.language as sarvam.STTV3Languages,
+          // translit: romanised output, so the transcript uses the same script as catalog aliases, the storyline's
+          // phrase words and the model's tool arguments (Tamil-script words never matched them).
+          mode: "translit",
         }),
         llm: new openai.LLM({
           baseURL: config.sarvamBaseUrl,

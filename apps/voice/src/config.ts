@@ -6,6 +6,7 @@ export type VoiceStoryline = {
   brand: { storeName: string; persona: string }
   region: { currencyCode: string; countries: string[]; locale: string }
   voice: {
+    language: string
     sttPrompt: string
     yesWords: string[]
     billWords: string[]
