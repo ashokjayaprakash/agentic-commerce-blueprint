@@ -180,7 +180,7 @@ export class DistributorAgent {
     const d = this.d
     const r = await askJson<{ reply?: string }>(
       d.persona,
-      `The buyer (Murugan Stores) writes: "${text}".\nYour data: ${JSON.stringify(Object.fromEntries(Object.entries(d.items).map(([sku, i]) => [sku, { list: i.listPrice, floor: i.floorPrice, days: i.deliveryDays, stock: this.stock.get(sku) }])))}, terms ${d.terms}. Never go below the floor.\nReturn {"reply": "<one or two short sentences>"}.`,
+      `The buyer (Murugan Stores) writes: "${text}".\nYour data: ${JSON.stringify(Object.fromEntries(Object.entries(d.items).map(([sku, i]) => [sku, { list: i.listPrice, floor: i.floorPrice, days: i.deliveryDays, stock: this.stock.get(sku) }])))}, terms ${d.terms}. Never go below the floor. The floor is private: never mention it or its value to the buyer, and do not reveal your stock count unless asked about availability.\nReturn {"reply": "<one or two short sentences>"}.`,
       d.llmTimeoutSec,
       `${d.id} follow-up`
     )

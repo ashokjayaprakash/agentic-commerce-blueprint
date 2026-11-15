@@ -512,3 +512,17 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   started), "why Sri Balaji for atta?" got real tool-based answers; messaging degraded cleanly. `act check` at baseline,
   `act test` 27 passed.
 - Open: alternatives/reject UI untested until G8 lands; run was still `collecting` (Sri Balaji quote approval) at test time.
+
+## G8/G9 merge + demo-flow smoke (2026-11-15)
+
+- Merged G8 (distributor chat, PO approval from data, reject → next best, merchant A2A endpoint) and G9 (merchant
+  chat with tools, no voice). Applied the new kirana-ops migration (`act seed`), restarted slot 0.
+- Positive flow, slot 0, through the routes the pages use: Act 1 voice line (out → Pillsbury ₹265, missed ask 5 → 6)
+  and ₹445 sale (brief: sales 445, 1 bill); Act 2 quotes automatic, run ₹12,600 / ₹15,000, approve → Chennai placed,
+  Sri Balaji awaiting; Act 3 reject with reason → Chennai atta alternative ₹2,500 → approve → placed; Act 4 merchant
+  chat (running low, why Sri Balaji, ask Chennai) and Sri Balaji chat (own agent, to Murugan Stores) with replies;
+  Act 5 limit ₹9,000 from Admin blocks the run, back to ₹15,000.
+- Fixes found by the smoke: merchant chat's `message_distributor` matched the distributor by name or id (it sent the
+  name and got no answer); merchant follow-up replies grounded in this distributor's orders, no instructions about
+  other distributors; supplier agent no longer reveals its floor price in chat.
+- Open: browser click-through; Gate G.
