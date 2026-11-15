@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+// ledger: summarize Claude Code token use, time and estimated cost per task into docs/LEDGER.md
+const fs = require('fs'), path = require('path'), os = require('os'), readline = require('readline');
+const { execSync } = require('child_process');
+
+const args = process.argv.slice(2);
+const quiet = args.includes('--quiet');
+const si = args.indexOf('--since');
+const since = si >= 0 ? args[si + 1] : '2026-11-15';
+const sinceMs = Date.parse(since + 'T00:00:00Z');
+if (Number.isNaN(sinceMs)) { console.error('ledger: bad --since (use YYYY-MM-DD)'); process.exit(2); }
+
+const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
+const common = execSync('git rev-parse --path-format=absolute --git-common-dir', { cwd: root, encoding: 'utf8' }).trim();
+const mainRoot = path.dirname(common);
+const enc = (p) => p.replace(/[/.]/g, '-');
+const mainEnc = enc(mainRoot);
+const projects = path.join(os.homedir(), '.claude', 'projects');
+const prices = JSON.parse(fs.readFileSync(path.join(root, '.factory/prices.json'), 'utf8'));
+let orch = new Set();
+try { orch = new Set(JSON.parse(fs.readFileSync(path.join(root, '.factory/sessions.json'), 'utf8')).orchestrator_sessions || []); } catch {}
+
+// Collect files with their attribution rule.
+const files = []; // {file, kind: 'repo'|'sub'|'orch', id?}
+const isRepoFolder = (f) => f === mainEnc || f.startsWith(mainEnc + '--worktrees-');
+let folders = [];
+try { folders = fs.readdirSync(projects); } catch {}
+for (const folder of folders.sort()) {
+  const dir = path.join(projects, folder);
+  let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+  const repo = isRepoFolder(folder);
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (e.isFile() && e.name.endsWith('.jsonl')) {
+      const sid = e.name.slice(0, -6);
+      if (repo) files.push({ file: path.join(dir, e.name), kind: 'repo' });
+      else if (orch.has(sid)) files.push({ file: path.join(dir, e.name), kind: 'orch' });
+    } else if (e.isDirectory()) {
+      const sd = path.join(dir, e.name, 'subagents');
+      let subs; try { subs = fs.readdirSync(sd); } catch { continue; }
+      for (const s of subs.sort()) {
+        if (!s.endsWith('.jsonl')) continue;
+        const f = path.join(sd, s);
+        if (repo) { files.push({ file: f, kind: 'repo' }); continue; }
+        try {
+          const meta = JSON.parse(fs.readFileSync(f.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
+          const m = /^(P\d|[A-E]\d+)\b/.exec(meta.description || '');
+          if (m) files.push({ file: f, kind: 'sub', id: m[1] });
+        } catch {}
+      }
+    }
+  }
+}
+
+const seen = new Set();
+const groups = new Map(); // task\0model -> acc
+const task_of = (f, rec) => {
+  if (f.kind === 'orch') return 'ORCH';
+  if (f.kind === 'sub') return f.id;
+  const m = /^task\/([A-Z]\d+|P\d)(?:-|$)/.exec(rec.gitBranch || '');
+  return m ? m[1] : 'main';
+};
+
+async function scan(f) {
+  const rl = readline.createInterface({ input: fs.createReadStream(f.file), crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line.includes('"usage"')) continue;
+    let r; try { r = JSON.parse(line); } catch { continue; }
+    const msg = r.message;
+    if (r.type !== 'assistant' || !msg || !msg.usage || !msg.model || msg.model === '<synthetic>') continue;
+    const ts = Date.parse(r.timestamp);
+    if (Number.isNaN(ts) || ts < sinceMs) continue;
+    const key = (msg.id || '') + '|' + (r.requestId || '');
+    if (msg.id) { if (seen.has(key)) continue; seen.add(key); }
+    const task = task_of(f, r);
+    const gk = task + '\0' + msg.model;
+    let g = groups.get(gk);
+    if (!g) groups.set(gk, g = { task, model: msg.model, sess: new Set(), requests: 0, input: 0, output: 0, cache_read: 0, w5: 0, w1: 0, ts: [] });
+    const u = msg.usage, cc = u.cache_creation;
+    g.sess.add(r.sessionId || '');
+    g.requests++;
+    g.input += u.input_tokens || 0;
+    g.output += u.output_tokens || 0;
+    g.cache_read += u.cache_read_input_tokens || 0;
+    if (cc && (cc.ephemeral_5m_input_tokens != null || cc.ephemeral_1h_input_tokens != null)) {
+      g.w5 += cc.ephemeral_5m_input_tokens || 0; g.w1 += cc.ephemeral_1h_input_tokens || 0;
+    } else g.w5 += u.cache_creation_input_tokens || 0;
+    g.ts.push(ts);
+  }
+}
+
+const phaseOf = (t) => t === 'ORCH' ? 'orchestrator' : t === 'main' ? 'main' : t[0];
+const cost = (g) => {
+  const p = prices.models[g.model]; if (!p) return null;
+  const m = prices.cache_write_multiplier;
+  return (g.input * p.input + g.output * p.output + g.cache_read * p.cache_read +
+    g.w5 * p.input * m['5m'] + g.w1 * p.input * m['1h']) / 1e6;
+};
+
+(async () => {
+  for (const f of files) await scan(f);
+  const rows = [...groups.values()].map((g) => {
+    g.ts.sort((a, b) => a - b);
+    let active = 0;
+    for (let i = 1; i < g.ts.length; i++) { const d = g.ts[i] - g.ts[i - 1]; if (d <= 300000) active += d; }
+    const first = g.ts[0], last = g.ts[g.ts.length - 1], c = cost(g);
+    return {
+      task: g.task, phase: phaseOf(g.task), model: g.model, sessions: g.sess.size, requests: g.requests,
+      input: g.input, output: g.output, cache_read: g.cache_read, cache_write_5m: g.w5, cache_write_1h: g.w1,
+      first: new Date(first).toISOString(), last: new Date(last).toISOString(),
+      elapsed_min: +((last - first) / 60000).toFixed(1), active_min: +(active / 60000).toFixed(1),
+      cost_usd: c == null ? null : +c.toFixed(4),
+    };
+  }).sort((a, b) => a.task.localeCompare(b.task, 'en', { numeric: true }) || a.model.localeCompare(b.model));
+
+  fs.mkdirSync(path.join(root, '.factory'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.factory/ledger.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+
+  const tok = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+  const usd = (n) => n == null ? 'n/a' : '$' + n.toFixed(2);
+  const sum = (rs) => {
+    const s = { sessions: null, requests: 0, input: 0, output: 0, cache_read: 0, w: 0, elapsed: null, active: 0, cost: 0, na: false };
+    for (const r of rs) {
+      s.requests += r.requests; s.input += r.input; s.output += r.output; s.cache_read += r.cache_read;
+      s.w += r.cache_write_5m + r.cache_write_1h; s.active += r.active_min;
+      if (r.cost_usd == null) s.na = true; else s.cost += r.cost_usd;
+    }
+    return s;
+  };
+  const head = '| ' + ['', 'Requests', 'Input', 'Output', 'Cache read', 'Cache write', 'Active min', 'Cost'].join(' | ') + ' |\n|' + ' --- |'.repeat(8) + '\n';
+  const line = (label, s) => `| ${label} | ${s.requests} | ${tok(s.input)} | ${tok(s.output)} | ${tok(s.cache_read)} | ${tok(s.w)} | ${s.active.toFixed(1)} | ${s.na ? usd(null) + (s.cost ? ' + ' + usd(s.cost) : '') : usd(s.cost)} |\n`;
+  const by = (k) => { const m = new Map(); for (const r of rows) { const v = r[k]; (m.get(v) || m.set(v, []).get(v)).push(r); } return m; };
+
+  let md = '# Factory ledger\n\n';
+  md += `Generated at ${new Date().toISOString()} (since ${since}) by \`scripts/act-ledger\`.\n\n`;
+  md += '> Costs are estimates from `.factory/prices.json` at API list prices, not a bill. Authoritative usage is in the Anthropic Console / plan usage page. Unknown models show "n/a". Prompt-size price tiers are ignored.\n\n';
+  md += '## Per task\n\n';
+  for (const [t, rs] of by('task')) {
+    const first = rs.map((r) => r.first).sort()[0], last = rs.map((r) => r.last).sort().pop();
+    md += `### ${t}\n\n${head}`;
+    for (const r of rs) md += line(r.model, sum([r]));
+    md += line('**Subtotal**', sum(rs));
+    md += `\nFirst ${first}, last ${last}.\n\n`;
+  }
+  md += '## Per phase\n\n' + head;
+  for (const [p, rs] of by('phase')) md += line(p, sum(rs));
+  const total = sum(rows);
+  md += '\n## Per model\n\n' + head.replace('| Cost |', '| Cost | Share |').replace(/\|$/m, '|').replace('--- |\n', '--- | --- |\n');
+  for (const [m, rs] of by('model')) {
+    const s = sum(rs);
+    md += line(m, s).replace(/\|\n$/, `| ${s.na || !total.cost ? 'n/a' : (100 * s.cost / total.cost).toFixed(1) + '%'} |\n`);
+  }
+  md += '\n## Grand total\n\n' + head + line('**All**', total);
+  fs.writeFileSync(path.join(root, 'docs/LEDGER.md'), md);
+  if (!quiet) console.log(`ledger: ${rows.length} rows, ${total.requests} requests, ${usd(total.cost)} -> docs/LEDGER.md`);
+})();

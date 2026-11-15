@@ -109,3 +109,20 @@ Logs are in `.factory/logs/` (gitignored).
 - All four agent files have name, description, model, tools frontmatter; the skill has name, description.
 
 **Open:** the skill's section 4/5 PDA and browser flows are untested in the template (V11-V13 are Gate B). Skill mentions `act ledger` nowhere (A5).
+
+## A5 — Factory ledger
+
+**Files:** `scripts/act-ledger`, `.claude/hooks/ledger-on-session-end.sh`, `.factory/prices.json`, `.factory/sessions.json`, `docs/LEDGER.md`, `.gitignore` (`.factory/ledger.jsonl`), this entry.
+
+**Attribution rules (in order)**
+1. Transcripts in folders for this repo or `.worktrees/*` (folder name = path with `/` and `.` as `-`): task = `task/<ID>-...` in `gitBranch`, otherwise `main`.
+2. Subagent files anywhere under `~/.claude/projects` whose `.meta.json` description starts with a task ID (`P\d` or `[A-E]\d+`) go to that ID.
+3. Main transcripts of sessions in `.factory/sessions.json` go to `ORCH` (planning and orchestration).
+Everything else is ignored. Records before `--since` (default 2026-11-15) are dropped; API responses are de-duplicated by message id + request id. Phase = first letter of the ID (`orchestrator` for ORCH).
+
+**Notes**
+- `.factory/ledger.jsonl` is gitignored and rewritten each run; `docs/LEDGER.md` is committed and regenerated (only the generated-at line and rows of still-running sessions change between runs).
+- Haiku cache-read price (0.01) is not in the given table; set to 0.1 x input. Price tiering above 100K prompts is ignored.
+- `act help` prints an empty description for `ledger`: its line-2 comment starts with `//` (Node), but `scripts/act` only strips `#`. Fix in `scripts/act` (outside A5 scope).
+
+**Result:** first run: 7 rows, 106 requests, about $4.70 estimated (ORCH opus $3.28, A1 $0.51, A2 $0.47; A3-A5 in progress).
