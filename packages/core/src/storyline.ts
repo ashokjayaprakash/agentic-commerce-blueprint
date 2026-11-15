@@ -49,8 +49,17 @@ export const storylineSchema = z.object({
   restock: z
     .object({
       reorderDays: z.number().positive(),
+      /** Price change (in %) inside which the purchase-price trend counts as stable. */
+      trendBandPct: z.number().nonnegative(),
+      /** Limits for the merchant agent's bargaining (the language model works inside these). */
+      negotiation: z.object({
+        maxRounds: z.number().int().positive(),
+        openingDiscountPct: z.number().nonnegative(),
+      }),
       mandate: z.object({
+        /** Spending limit for the rolling window of `periodDays` days. */
         weeklyLimit: z.number().positive(),
+        periodDays: z.number().int().positive(),
         approvalAbove: z.number().nonnegative(),
         distributors: z.array(z.string()),
       }),

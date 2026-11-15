@@ -31,8 +31,11 @@
   },
   "restock": {
     "reorderDays": 15,
+    "trendBandPct": 2,
+    "negotiation": { "maxRounds": 3, "openingDiscountPct": 4 },
     "mandate": {
       "weeklyLimit": 15000,
+      "periodDays": 7,
       "approvalAbove": 5000,
       "distributors": ["sri-balaji", "chennai-wholesale"]
     }
