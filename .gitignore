@@ -61,3 +61,4 @@ Thumbs.db
 .claude/settings.local.json
 
 .factory/logs/
+.factory/ledger.jsonl
