@@ -1,0 +1,349 @@
+# TASKS — Agentic Commerce Template
+
+> **TRD:** [`docs/TRD.md`](docs/TRD.md) · **Source:** `~/aj/poc/agentic-commerce-blueprint` @ `af3a362` · **Date:** 2026-11-15
+> **Mode:** autonomous run. Testing is a happy-path sanity check only (see `CLAUDE.md` once A4 lands).
+
+## 0. How this plan runs
+
+### 0.1 Roles and models
+
+| Who | Model | Does |
+| --- | --- | --- |
+| Orchestrator (main session) | Opus | Picks the next task, starts worktrees and subagents, resolves **verify** items, runs gate reviews, decides placement questions, updates the status table |
+| `implementer` | Sonnet | One task: code + the task's checks. Never decides design, never edits checks |
+| `tester` | Sonnet | Runs the task's verification items on the happy path; reports, doesn't fix product code |
+| `code-reviewer` | Opus | Reviews each phase's diff against this plan and the TRD at the gate |
+
+### 0.2 Conventions
+
+- **Branch = task.** `task/<ID>-<slug>`, e.g. `task/B3-currency-from-region`. The ledger groups cost and time by branch.
+- **Worktree per parallel task:** `.worktrees/<ID>` (gitignored). Solo tasks run in the main checkout on their branch.
+- **Commit message:** `<ID>: <what changed>` plus the attribution trailer. Commit locally after the task's checks pass;
+  merge to `main` with `--no-ff` in task order after the tester passes. **Never push.**
+- **Run log:** after each task, append to `docs/RUNLOG.md`: ID, date, what changed (files), checks run with results,
+  anything left open.
+- **Status:** update the table in section 6 when a task starts and finishes. Numbers (time, tokens, cost) come from
+  `act ledger` (after A5), not by hand.
+
+### 0.3 Stop rules (implementer and tester)
+
+Stop and report to the orchestrator, without working around it, when:
+
+- the task is ambiguous or a **verify** item for it is unresolved;
+- a step fails twice;
+- a check's expected result would have to change to pass;
+- the fix needs a file outside the task's scope, or a new capability listed as a non-goal;
+- anything would print, commit or copy a secret.
+
+### 0.4 Human steps
+
+| ID | When | Step |
+| --- | --- | --- |
+| H1 | After A1, before the first boot | Copy env files from the blueprint and give the template its own database: `cp ../agentic-commerce-blueprint/apps/backend/.env apps/backend/.env`, same for `apps/storefront/.env`, then change the database name in `apps/backend/.env` `DATABASE_URL`/`DB_NAME` to `act_template`. Agents never open these files. |
+| H2 | After A3 | Open the repo in Claude Code and accept the Medusa skills plugin prompt (declared in `.claude/settings.json`). |
+| H3 | Gate B, V13 only | PDA flow: make sure `~/aj/poc/pda/.dev.vars` has `ANTHROPIC_API_KEY` (Gemma builds a wrong `proposeOrder` body). Watch or approve in the browser if the scripted flow stalls. |
+
+### 0.5 Phases, lanes and effort
+
+```text
+Phase A  Bootstrap + harness      A1 → H1 → A2 → A3 → A4 → A5                (serial)     ~2.25 d
+Phase B  Refactor to template     B1 solo → [B2 | B3 | B4] → B5 → B6         (3 lanes)    ~3.25 d
+Phase C  Extensibility            [C1 | C2 | C3]                             (3 lanes)    ~1 d
+Phase D  Kirana storyline         D1 → D2                                    (serial)     ~0.75 d
+Phase E  Wrap-up                  E1                                         (serial)     ~0.25 d
+```
+
+Total effort about **7.5 days**; about **5 days** elapsed with parallel lanes.
+
+---
+
+## Phase A — Bootstrap and harness (serial)
+
+### A1 — Import the blueprint and set the baseline · 0.5 d
+
+1. Import tracked files only:
+   `git -C ../agentic-commerce-blueprint archive af3a362 | tar -x -C .` (no `.git`, `node_modules`, `.env`, build output).
+2. Remove blueprint-only docs: `AGENTIC-COMMERCE-*.md`, `PLAN.md`, `SHOPPER-AGENT-PLAN.md`, `DESIGN.md`. Keep `README.md`
+   (rewritten in E1), `AGENTS.md`, `CLAUDE.md`, `.claude/`, `opencode.json`.
+3. Add `.gitignore` entries: `.worktrees/`, `.factory/cache/`, `.claude/settings.local.json`.
+4. `pnpm install`. Commit `A1: import blueprint af3a362`.
+5. **H1** (human), then run setup and boot per the blueprint's `boot-and-test` skill (still in `.claude/skills/`).
+6. Run V1-V17 and record each result in `docs/RUNLOG.md` as **the baseline**. Known blueprint baseline: unit 21/21;
+   `stripe-agentic-ucp.e2e` 1/3; backend lint 0 errors; storefront lint 16 pre-existing errors.
+
+**Done when:** every V1-V17 result matches the blueprint baseline. Any difference is a stop.
+
+### A2 — `act` scripts · 0.5 d
+
+Files: `scripts/act`, `scripts/_lib.sh`, `scripts/act-<command>`.
+
+- `act` dispatches to `act-<command>`; `act help` lists commands from each script's line-2 comment.
+- **Slots:** main checkout = 0; a worktree claims the next free slot (claim file in `$(git rev-parse --git-common-dir)/act-slots/N`
+  holding the worktree path; cap 3; a claim whose path is gone is reused). `act slots [--prune]` lists/frees.
+- **Ports per slot N:** backend `9000+N`, storefront `8000+N`, MCP `7000+N`. **Database:** `act_template` for slot 0,
+  `act_template_N` otherwise (created on first `act run` with `createdb`, then `act seed`).
+- **Per-slot env overrides** exported by `act run` (never written to `.env`): `PORT`, `DATABASE_URL` db name,
+  `STORE_CORS`, `AUTH_CORS`, `PUBLIC_ORIGIN`, `STOREFRONT_URL`, `NEXT_PUBLIC_MEDUSA_BACKEND_URL`,
+  `NEXT_PUBLIC_BASE_URL`, and the buyer agent's target URL.
+- `act preflight`: Postgres reachable; model reachable (Ollama `gemma4:latest` or `ANTHROPIC_API_KEY` set by name);
+  required env **names** present (list from the blueprint skill section 1); active storyline valid (after B1); slot
+  ports free or owned by this checkout. Exit 1 on failure. Never prints values.
+- `act run [backend|storefront|mcp|all]`: preflight, then start on slot ports; restart only a process whose cwd is this
+  checkout. Prints `<service> → http://localhost:<port> · storyline=<id> · slot=<n> · branch=<name>`.
+- `act seed`: today runs the blueprint setup steps in order (migrate, better-auth-migrate, agent clients, caps,
+  catalog, return orders); B5 replaces the body.
+- `act check`: backend `medusa lint`, storefront `eslint`, `tsc --noEmit` both apps. Storefront lint passes when errors
+  are at or below the 16-error baseline.
+- `act test`: backend `test:unit`; `act test all` adds both integration suites.
+- `act smoke`: V3-V10 as a script with pass/fail per line; `act smoke full` adds V11-V12 guidance.
+
+**Done when:** V2, V20a.
+
+### A3 — Hooks and shared settings · 0.25 d
+
+- `.githooks/pre-commit`: gitleaks on staged changes (warn if gitleaks missing); eslint + prettier check on staged
+  files; warn if a staged file reads a new `process.env.X` not in the matching `.env.template`; warn on untracked docs.
+  Skip with `SKIP_ACT_HOOKS=1`.
+- `.githooks/pre-push`: `act check && act test` (push is blocked anyway; kept for later).
+- `act setup`: `git config core.hooksPath .githooks`, `pnpm install`, `chmod +x scripts/*`.
+- `.claude/hooks/format-on-edit.sh` (PostToolUse Edit|Write: prettier + eslint --fix on the file, never blocks).
+- `.claude/hooks/no-push.sh` (PreToolUse Bash: blocks `git push`, exit 2 with a message).
+- `.claude/settings.json` (committed): hooks above, status line `scripts/act-statusline`, Medusa skills marketplace +
+  enabled plugin **(verify keys: orchestrator checks Claude Code settings docs first)**, permissions allowing `act *`,
+  `pnpm *`, `git` (not push), `curl localhost*`.
+- Commit `.mcp.json`; keep `.claude/settings.local.json` ignored.
+
+**Done when:** a commit runs the git hook; `git push` from Claude is blocked; the status line shows model, context %,
+branch, slot, storyline, ports up. **H2.**
+
+### A4 — Claude setup in the repo · 0.5 d
+
+- `CLAUDE.md`: testing-scope hard rule; never push; commit locally after green checks; list every file before
+  committing; explain decisions in plain words, not bare codes; use `act` commands and don't re-run what a hook ran;
+  the service line after starts; follow `TASKS.md` conventions (0.2, 0.3).
+- `AGENTS.md`: add `storylines/`, `agents/`, `docs/extensions/`, `scripts/`, the boundary rules (TRD section 4), the
+  placement rules (TRD 3.1) and the `act` commands; keep the Medusa guidance.
+- `.claude/agents/`: `implementer.md` and `tester.md` rewritten for `TASKS.md` (model `sonnet`, stop rules 0.3, run log,
+  branch convention); `code-reviewer.md` and `design-reviewer.md` copied from `~/.claude/agents/` with user-level and
+  NAVI references removed (model `opus`).
+- `.claude/skills/boot-and-test/SKILL.md` rewritten around `act` (preflight, run, seed, smoke, test) and the active
+  storyline; PDA section kept as an external-agent check.
+- No references to `~/.claude`, `~/navi-devkit`, Jira or NAVI anywhere in the repo.
+
+**Done when:** a fresh Claude session in the repo lists the four agents and the skill; `grep -rE "navi|NAVI|Jira|~/.claude" --exclude-dir=node_modules .` finds nothing outside `docs/TRD.md` section 8.1.
+
+### A5 — Factory ledger · 0.5 d
+
+- `scripts/act-ledger` (Node, no dependencies): reads `~/.claude/projects/<folder>/*.jsonl` and `*/subagents/*.jsonl`
+  for every folder whose name matches this repo's path or its `.worktrees/*`; for each assistant message takes `model`,
+  `message.usage` (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`),
+  `timestamp`, `gitBranch`, `sessionId`.
+- Groups by branch (task) and model. Row: task ID, phase, model, sessions, requests, tokens by type, first/last
+  timestamp, elapsed, active time (sum of gaps under 5 minutes), estimated cost. Writes `.factory/ledger.jsonl`
+  (rewritten each run, deterministic) and `docs/LEDGER.md` (per task, per phase, per model, totals, cost share by model).
+- `.factory/prices.json`: per-model input, output, cache-read, cache-write prices **(verify: orchestrator fills from
+  Anthropic's published pricing via the `claude-api` skill; unknown models show cost "n/a")**.
+- `.claude/hooks/ledger-on-session-end.sh` (SessionEnd: runs `act ledger --quiet`, never blocks).
+
+**Done when:** V20b. Ledger shows rows for A1-A5 with Opus and Sonnet split.
+
+**Gate A — harness works.** Orchestrator: create `.worktrees/gateA` on a scratch branch; `act run all` there (slot 1) and
+in the main checkout (slot 0); `act smoke` passes in both at the same time; `act slots` shows both; `act ledger` lists
+the gate branch. `code-reviewer` reviews Phase A. Remove the worktree, `act slots --prune`.
+
+---
+
+## Phase B — Refactor to template
+
+### B1 — Storyline loader · solo · 0.5 d
+
+- `packages/core` (`@act/core`): `defineStoryline`, the manifest type (TRD section 4), `loadStoryline()` reading
+  `STORYLINE` (default `fashion-eur`), and the agent registry types (used in B6).
+- `storylines/fashion-eur` (`@act/storyline-fashion-eur`): manifest with today's values (brand, EUR region, `stripe`),
+  fixtures folder empty until B5, `smoke.md` with today's product query ("shirt").
+- Backend and storefront read the manifest through `@act/core` only. ESLint `no-restricted-imports`: nothing outside
+  `storylines/` imports `@act/storyline-*`; storylines import only `@act/core`.
+- `act preflight` validates the active storyline.
+
+**Done when:** V2 (fails cleanly with `STORYLINE=nope`), V3-V10 unchanged.
+
+### B2 — Brand and persona from the storyline · lane 1 · 0.5 d
+
+- Replace hardcoded "Mira" (store name, agent name, persona, catalog wording) in `apps/storefront/src/modules/`
+  (assistant, products, layout nav/footer), `apps/storefront/src/lib/ai/` prompts, and backend scripts with values
+  from the manifest. Logo and colours from the manifest via Tailwind theme variables.
+- Poppy, UCP, ACP stay as protocol names.
+
+**Done when:** V18a; changing `agentName` in `fashion-eur` shows in the UI and the agent's replies after restart; V11.
+
+### B3 — Currency and locale from region · lane 2 · 0.5 d
+
+- Remove `assertEur` and the `€` formatter (`apps/storefront/src/lib/ai/tools.ts:56-63`); read currency from the
+  cart/region; format with `Intl.NumberFormat(locale, { style: "currency", currency })`.
+- Same for the other EUR assumptions: `apps/storefront/src/app/api/assistant/route.ts`, `purchase-ready/route.ts`,
+  `src/modules/assistant/components/cards.tsx`, `src/modules/layout/policy-lines.ts`, `src/lib/search-client.ts`;
+  backend `src/lib/returns.ts`, `src/lib/poppy/operations.ts`, `src/api/poppy/api/products/route.ts`,
+  `src/api/poppy/openapi.json/route.ts`, `src/search/helpers/pricing.ts`, `src/scripts/seed-policy-caps.ts`.
+  `initial-data-seed.ts` and test files keep EUR as data.
+
+**Done when:** V18b; V5-V6, V10-V12 in EUR unchanged.
+
+### B4 — Agent payment adapter · lane 3 · 1 d
+
+- `apps/backend/src/modules/agent-payment/`: `AgentPaymentAdapter` interface (TRD section 5) and a registry keyed by id.
+- `stripe` adapter wraps the existing `stripe-agentic-payment` and `stripe-agentic-payment-handler` modules and the
+  consent/mint/confirm path in `apps/storefront/src/lib/ai/tools.ts` (`grantConsent`, `mintToken`, `confirmPurchase`)
+  and `apps/storefront/src/app/api/payment-return/`. **No behaviour change.**
+- `manual` adapter: credential = signed record of amount, currency, expiry; `settle` uses Medusa's system payment
+  provider (already allowed outside production in `medusa-config.ts`).
+- The storyline's `payment` field picks the adapter; checkout UI hides the Stripe field when `manual`.
+
+**Done when:** V10-V12 with `stripe`; then with `payment: "manual"` in a local copy of the manifest, V11 completes with
+no Stripe key set. V15.
+
+### B5 — Data-driven seeding · after B1 · 0.5 d
+
+- `apps/backend/src/scripts/seed-storyline.ts`: reads `fixtures/` of the active storyline: `region.json`,
+  `catalog.json` (products, variants, prices, stock), `customers.json` (incl. the test shopper),
+  `return-orders.json`, `policy-caps.json`, `agent-clients.json` (until B6). Idempotent.
+- `storylines/fashion-eur/fixtures/` reproduces today's data exactly (from `seed-mira-catalog.ts`,
+  `seed-demo-customer.ts`, `seed-return-orders.ts`, `seed-policy-caps.ts`, `seed-agent-clients.ts`).
+- `act seed` = migrate + better-auth-migrate + `seed-storyline`. Old seed scripts deleted.
+
+**Done when:** fresh database (`dropdb act_template_N` on a worktree slot, never slot 0 without asking) + `act seed`
+gives V5-V6, V11-V12 identical to the baseline.
+
+### B6 — Agent registry · after B5 · 0.25 d
+
+- `agents/*.json` per TRD section 6; schema in `@act/core`; entries `shopper`, `reference-buyer`, `pda-local` (active),
+  `procurement`, `supplier-3p` (placeholder, linking to `docs/extensions/`).
+- `seed-storyline` registers agent clients from the registry (active entries only) instead of `agent-clients.json`.
+
+**Done when:** V9-V10, V13 (registry-seeded clients still authenticate).
+
+**Gate B — template reproduces the blueprint.** Fresh slot database, `STORYLINE=fashion-eur act seed && act run all`:
+V1-V18 and V13 (PDA, with H3) pass and match the A1 baseline. `code-reviewer` reviews Phase B.
+
+---
+
+## Phase C — Extensibility (3 lanes)
+
+### C1 — `new-storyline` skill · lane 1 · 0.5 d
+
+`.claude/skills/new-storyline/SKILL.md` (+ a small scaffold script):
+
+1. Takes a brief: use case, store and agent names, persona tone, language, region/currency/locale, payment adapter,
+   catalog size and categories, number of returnable orders.
+2. Scaffolds `storylines/<id>` (manifest, `smoke.md`, fixtures).
+3. Generates fixtures consistent with the brief (realistic names, prices in the currency's normal ranges, stock levels,
+   one test shopper, returnable orders, policy caps in the currency).
+4. Runs `STORYLINE=<id> act seed`, `act run all`, `act smoke` on a worktree slot and reports.
+
+**Done when:** the skill creates a throwaway storyline from a one-line brief that passes V3-V12 with `manual`; then the
+throwaway storyline is deleted.
+
+### C2 — `template-or-storyline` skill · lane 2 · 0.25 d
+
+`.claude/skills/template-or-storyline/SKILL.md`: applies TRD 3.1 to a proposed change, answers "template", "storyline"
+or "extension point + storyline implementation" with a one-paragraph reason, and appends one line to
+`docs/decisions.md` (date, change, placement, reason). Seed `docs/decisions.md` with the decisions made in this plan.
+
+**Done when:** asked about "add Paytm payments for the kirana storyline" it answers extension point (payment adapter
+exists) + storyline implementation, and logs it.
+
+### C3 — Placeholders · lane 3 · 0.25 d
+
+`docs/extensions/` with one page each: `voice-livekit`, `a2a`, `payment-paytm`, `forecasting-mcp`,
+`procurement-agent`, `supplier-agent-3p`. Each: purpose, the template extension point it uses (agent registry,
+payment adapter, MCP tool registry, channel), what a storyline would implement, open questions (e.g. LiveKit Python vs
+Node SDK, A2A spec version, Paytm sandbox access). No code.
+
+**Done when:** every placeholder agent in `agents/` links to an existing page.
+
+---
+
+## Phase D — Kirana storyline
+
+### D1 — Create with the skill · 0.25 d
+
+Run `new-storyline` with: "kirana store in Bengaluru, INR, `en-IN`, Hinglish persona, store 'Sharma Kirana', agent
+'Munna', about 40 SKUs (staples, pulses, oil, snacks, personal care) in fixed pack sizes, MRP prices, 2 returnable
+orders, `manual` payments". Commit the storyline.
+
+### D2 — Run the flows · 0.5 d
+
+`STORYLINE=kirana-inr` on its own slot: V3-V12 and V14 with `manual` payments; V19.
+
+**Gate D — generic for real.** `fashion-eur` still passes Gate B checks; `kirana-inr` passes D2. `code-reviewer` checks
+that `kirana-inr` added no core changes (only `storylines/kirana-inr/` and `docs/decisions.md`).
+
+---
+
+## Phase E — Wrap-up
+
+### E1 · 0.25 d
+
+README: what the template is, quick start (`act setup`, H1, `act seed`, `act run all`, `act smoke`), how to add a
+storyline (`new-storyline`), where new capabilities go (`template-or-storyline`, `docs/extensions/`), how to read the
+ledger. Final `act ledger`. Tag `v0.1` locally.
+
+**Done when:** the README steps, run by a fresh session on a new slot, reach a passing `act smoke` for both storylines.
+
+---
+
+## 5. Verification checklist
+
+All happy path. Use the active slot's ports (slot 0: backend 9000, storefront 8000). `PK` = the storefront publishable
+key read into a shell variable, never printed.
+
+| ID | Check | Expected |
+| --- | --- | --- |
+| V1 | `pnpm install` | completes, no new lockfile |
+| V2 | `act preflight` | exit 0; with `STORYLINE=nope` exit 1 with a clear message |
+| V3 | `curl :9000/health`, `curl :8000/.well-known/ucp` | 200, 200 |
+| V4 | `curl :9000/.well-known/ucp`, `curl :9000/.well-known/acp.json` | 200, 200 |
+| V5 | `curl -H "x-publishable-api-key: $PK" ':9000/store/products?limit=1'` | JSON with one product from the active storyline |
+| V6 | `POST :8000/ucp/v1/catalog/search {"query":"<smoke query>"}` | results from the active storyline |
+| V7 | `:8000` `/.well-known/poppy.json`, `/.well-known/oauth-authorization-server/oauth`, `/poppy/openapi.json`, `/.well-known/ai-catalog.json`, `/.well-known/http-message-signatures-directory`, `/auth.md`, `/robots.txt`, `/oauth-ui/sign-in` | all 200 |
+| V8 | `curl :9000/oauth/ok` | 200 |
+| V9 | unsigned `/.well-known/ucp` call; `POST :9000/ucp/checkout-sessions/x/complete` | backend log `decision principal=anonymous`; body `{"type":"anonymous_checkout",...}` |
+| V10 | `pnpm --dir apps/buyer-agent start` | prints cart, checkout and an order ID; log `decision principal=verified` |
+| V11 | Shopper agent purchase: in the storefront assistant, search → add → consent → pay (Stripe test card in Stripe's field, or `manual`) → order | order ID shown; order visible in admin. Drive in the browser (claude-in-chrome) or the existing eval runner with one case |
+| V12 | Shopper agent return: on a seeded returnable order, ask for a return → return quote card → confirm | return created in Medusa |
+| V13 | PDA flow (external, `~/aj/poc/pda`, H3): discovery → sign-in → consent → order → status | order ID; `getOrder` returns "pending" |
+| V14 | `GET :9000/agent/spend?customer_email=<email>` with `Authorization: Agent <AGENT_FIRST_PARTY_KEY>` | shows the agent orders just placed |
+| V15 | `act test` (backend unit) | 21/21 pass (plus any unit tests added for the adapter) |
+| V16 | `act test all` | module integration passes; `stripe-agentic-ucp.e2e` no worse than baseline 1/3 |
+| V17 | `act check` | backend 0 lint errors; storefront at or below 16; tsc clean |
+| V18a | `grep -rI "Mira" apps/ packages/ --exclude-dir=node_modules` | no hits |
+| V18b | `grep -rIE "€|\"eur\"|'eur'" apps/*/src packages --exclude-dir=node_modules`, excluding tests and `initial-data-seed.ts` | no hits |
+| V19 | `STORYLINE=kirana-inr`: storefront and agent | ₹ prices with `en-IN` format, kirana catalog, agent "Munna" replies in Hinglish |
+| V20a | Two checkouts (main + worktree) `act run all` at the same time | different ports and databases, both pass `act smoke` |
+| V20b | `act ledger` | `docs/LEDGER.md` lists each task branch with elapsed time, active time, tokens by type and model, estimated cost; totals match the sum of rows |
+
+---
+
+## 6. Status
+
+Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `review` · `done` · `blocked`.
+
+| ID | Task | Lane | Status | Commit | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P0 | Plan (TRD + TASKS) | solo | done | (this commit) | Opus |
+| A1 | Import blueprint, baseline | solo | todo | | needs H1 |
+| A2 | `act` scripts | solo | todo | | |
+| A3 | Hooks + shared settings | solo | todo | | verify settings keys; then H2 |
+| A4 | Claude setup in repo | solo | todo | | |
+| A5 | Factory ledger | solo | todo | | verify prices |
+| B1 | Storyline loader | solo | todo | | |
+| B2 | Brand + persona | 1 | todo | | |
+| B3 | Currency + locale | 2 | todo | | |
+| B4 | Payment adapter | 3 | todo | | |
+| B5 | Data-driven seeding | 1 | todo | | after B2 in lane 1 |
+| B6 | Agent registry | 1 | todo | | after B5 |
+| C1 | `new-storyline` skill | 1 | todo | | |
+| C2 | `template-or-storyline` skill | 2 | todo | | |
+| C3 | Placeholders | 3 | todo | | |
+| D1 | Kirana storyline | solo | todo | | |
+| D2 | Kirana flows | solo | todo | | |
+| E1 | README, v0.1 | solo | todo | | |
