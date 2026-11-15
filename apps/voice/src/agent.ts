@@ -1,7 +1,7 @@
 import { defineAgent, llm, voice, type JobContext } from "@livekit/agents"
 import { RoomEvent } from "@livekit/rtc-node"
 import { z } from "zod"
-import { storyline } from "./config.js"
+import { config, storyline } from "./config.js"
 import {
   Counter,
   newState,
@@ -32,6 +32,7 @@ Tools: for any item the shopper names or asks about, call check_stock first (nev
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
 - resolution "none": say "Sorry, puriyala. Item name sollunga."
 - Just asking if an item is available: answer from check_stock and add nothing.
+The shopper may speak Tamil script: always pass the item to check_stock in English letters as in the catalog (for example "Aashirvaad atta 5 kg").
 qty is the number of items asked for (1 if not said), never a weight or size.
 Use only variant_id values returned by tools. Quote prices only from tool results.`
 
@@ -116,6 +117,7 @@ class CounterAgent extends voice.Agent<KcState> {
   constructor(
     tools: llm.ToolContextLike<KcState>,
     private readonly handlePhrase: (text: string) => Promise<boolean>,
+    private readonly finalTranscript: () => Promise<string>,
   ) {
     super({ instructions, tools })
   }
@@ -124,7 +126,13 @@ class CounterAgent extends voice.Agent<KcState> {
     _chatCtx: llm.ChatContext,
     newMessage: llm.ChatMessage,
   ) {
-    if (await this.handlePhrase(newMessage.textContent ?? ""))
+    // Streaming STT (Sarvam) returns the final transcript just after the commit; take it before the reply starts.
+    let text = newMessage.textContent ?? ""
+    if (!text.trim()) {
+      text = await this.finalTranscript()
+      newMessage.content = [text]
+    }
+    if (await this.handlePhrase(text))
       throw new voice.StopResponse()
   }
 }
@@ -147,12 +155,26 @@ export default defineAgent({
 
     const models = buildModels()
     let handlePhrase: (text: string) => Promise<boolean> = async () => false
-    const agent = new CounterAgent(buildTools(counter), (text) =>
-      handlePhrase(text),
+    const agent = new CounterAgent(
+      buildTools(counter),
+      (text) => handlePhrase(text),
+      () =>
+        new Promise<string>((resolve) => {
+          const done = (text: string) => {
+            clearTimeout(timer)
+            session.off(voice.AgentSessionEventTypes.UserInputTranscribed, on)
+            resolve(text)
+          }
+          const on = (ev: { isFinal: boolean; transcript: string }) =>
+            ev.isFinal && done(ev.transcript)
+          const timer = setTimeout(() => done(""), 3000)
+          session.on(voice.AgentSessionEventTypes.UserInputTranscribed, on)
+        }),
     )
     const session = new voice.AgentSession<KcState>({
       stt: models.stt,
       llm: models.llm,
+      tts: models.tts,
       userData: state,
       turnDetection: "manual",
     })
@@ -225,8 +247,11 @@ export default defineAgent({
           sess.generateReply({ userInput: ev.text })
         },
       },
-      outputOptions: { audioEnabled: false },
+      outputOptions: { audioEnabled: !!models.tts },
     })
+
+    // Tell the page who speaks: with Bulbul on the session it must keep its browser voice silent.
+    if (models.tts) publishData(TOPIC_EVENTS, { type: "stage", stage: config.stage })
 
     // Page controls on kc.ui: push-to-talk release commits the turn; key actions go into the chat context.
     room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {

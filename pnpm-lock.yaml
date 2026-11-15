@@ -459,6 +459,9 @@ importers:
       '@livekit/agents-plugin-openai':
         specifier: 1.10.0
         version: 1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/agents@1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(@types/node@22.20.1)(typescript@5.9.3)(zod@3.25.76))(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(zod@3.25.76)
+      '@livekit/agents-plugin-sarvam':
+        specifier: 1.10.0
+        version: 1.10.0(@livekit/agents@1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(@types/node@22.20.1)(typescript@5.9.3)(zod@3.25.76))(@livekit/rtc-node@1.2.2)
       '@livekit/rtc-node':
         specifier: 1.2.2
         version: 1.2.2
@@ -2136,6 +2139,12 @@ packages:
       '@livekit/agents': 1.10.0
       '@livekit/rtc-node': ^1.2.2
       zod: ^3.25.76 || ^4.1.8
+
+  '@livekit/agents-plugin-sarvam@1.10.0':
+    resolution: {integrity: sha512-WO7UeWctpR/hXNIkw0Hq+669XRAWB3FP0yKOYMoAnG/sMqwBTJC3QOURLgVe7+c9S4yuVoV7q+LQ30XBc19RLg==}
+    peerDependencies:
+      '@livekit/agents': 1.10.0
+      '@livekit/rtc-node': ^1.2.2
 
   '@livekit/agents@1.10.0':
     resolution: {integrity: sha512-sxKJ5zg1JaQVBxw0exARmPmfRxLTz+Cby1ysxUROk7NSAjgIgoXIsS1sLmkbrWVVqDOu4sIMcdiaakDET6R/RA==}
@@ -12088,6 +12097,15 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
+  '@livekit/agents-plugin-sarvam@1.10.0(@livekit/agents@1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(@types/node@22.20.1)(typescript@5.9.3)(zod@3.25.76))(@livekit/rtc-node@1.2.2)':
+    dependencies:
+      '@livekit/agents': 1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(@types/node@22.20.1)(typescript@5.9.3)(zod@3.25.76)
+      '@livekit/rtc-node': 1.2.2
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   '@livekit/agents@1.10.0(@aws-sdk/credential-provider-node@3.972.81)(@livekit/rtc-node@1.2.2)(@smithy/signature-v4@5.7.3)(@types/node@22.20.1)(typescript@5.9.3)(zod@3.25.76)':
     dependencies:
       '@bufbuild/protobuf': 1.10.1
@@ -17900,7 +17918,7 @@ snapshots:
       '@next/eslint-plugin-next': 16.3.8(eslint@9.39.5(jiti@1.21.7))
       eslint: 9.39.5(jiti@1.21.7)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@1.21.7))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7))
       eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@1.21.7))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@1.21.7))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@1.21.7))
@@ -17934,7 +17952,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@1.21.7)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3(supports-color@8.1.1)
@@ -17959,14 +17977,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@1.21.7)):
+  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
       '@typescript-eslint/parser': 8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3)
       eslint: 9.39.5(jiti@1.21.7)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@1.21.7))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7))
     transitivePeerDependencies:
       - supports-color
 
@@ -18016,7 +18034,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.5(jiti@1.21.7)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@1.21.7))
+      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.0(eslint@9.39.5(jiti@1.21.7))(typescript@5.9.3))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7)))(eslint@9.39.5(jiti@1.21.7))
       hasown: 2.0.4
       is-core-module: 2.16.2
       is-glob: 4.0.3
