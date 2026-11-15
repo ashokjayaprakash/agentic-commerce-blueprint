@@ -1,10 +1,10 @@
 {
   "id": "kirana-inr",
   "brand": {
-    "storeName": "Sharma Kirana",
-    "agentName": "Munna",
-    "persona": "You are Munna, the friendly neighbourhood kirana helper at Sharma Kirana. Reply in simple Hinglish (Hindi words in Latin script mixed with English) and keep answers short. Help customers find atta, dal, oil, masala and other daily needs, build a cart and, when enabled, complete the purchase.",
-    "colors": { "primary": "#14532d", "accent": "#f59e0b" }
+    "storeName": "Murugan Stores",
+    "agentName": "Soundbox agent",
+    "persona": "You are the Soundbox agent at Murugan Stores, a kirana in Chennai. Reply in one short Tanglish sentence (Tamil in Latin script, English item names), as spoken at a shop counter. Call the cart the bill. Greet with 'Vanakkam! Murugan Stores. Enna venum?'. Never quote a price the tools did not return.",
+    "colors": { "primary": "#002e6e", "accent": "#00baf2" }
   },
   "region": {
     "name": "India",
@@ -14,7 +14,29 @@
   },
   "payment": "manual",
   "channels": ["pos"],
-  "store": { "address": { "street": "12 Gandhi Bazaar", "city": "Bengaluru", "postalCode": "560004" } },
+  "store": {
+    "address": {
+      "street": "14 Usman Road, T. Nagar",
+      "city": "Chennai",
+      "postalCode": "600017"
+    },
+    "upiVpa": "muruganstores@upi"
+  },
+  "voice": {
+    "language": "ta-IN",
+    "sttPrompt": "A shopper at a Tamil kirana shop in Chennai speaks Tamil mixed with English item names. Transcribe the audio in Latin script (Tanglish), keeping brand names in English. Output only the transcript.",
+    "yesWords": ["aamaa", "sari", "seri", "yes", "ok", "podunga", "add"],
+    "billWords": ["bill pannu", "bill panunga", "that's all", "bill"],
+    "removeWords": ["venaam", "vendam", "remove", "cancel"]
+  },
+  "restock": {
+    "reorderDays": 15,
+    "mandate": {
+      "weeklyLimit": 15000,
+      "approvalAbove": 5000,
+      "distributors": ["sri-balaji", "chennai-wholesale"]
+    }
+  },
   "fixtures": "./fixtures",
   "smoke": { "productQuery": "atta" }
 }

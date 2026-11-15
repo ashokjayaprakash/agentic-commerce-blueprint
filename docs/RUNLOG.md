@@ -284,3 +284,16 @@ Evidence (kirana-inr, L2, gemma4:latest):
 - `act smoke`: V3-V9 pass, V10 fails (fashion-only, expected). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4). `act test`: 21/21. Services stopped.
 
 Open: a storyline with both `web` and `pos` shares one Counter pickup option: web agent checkouts auto-pick the cheapest option (the plugin's `ensure-shipping-method`), which would be pickup; needs a channel-scoped option (own stock location or rule) before mixing. `docs/kirana-trd.md` appeared untracked in the worktree during the task (not mine) and is left out of the commit.
+
+## F2 — kirana-inr in Tamil (2026-11-15)
+
+Branch `task/F2-kirana-tamil` (from main f790719), slot 0, DB `act_template_kirana_inr` (dropped and recreated; slot-0 fashion services that were running were stopped first).
+
+- `@act/core` schema: optional `store.upiVpa`, `voice`, `restock` (fashion-eur still valid); core rebuilt.
+- `storylines/kirana-inr`: manifest per TRD 5.1 (Murugan Stores, Chennai, Tanglish); catalog replaced (7 key items + 20 Tamil fillers, aliases, groups, sales/restock fields, SKUs like `GOLD_WINNER_SUNFLOWER_OIL_1_L`; sugar SKU `SUGAR`, per kg, bag 50); `distributors.json` (TRD 9.3, real SKUs); demo shopper moved to Chennai; `smoke.md` updated.
+- `seed-storyline.ts` writes optional product (`aliases`, `group`) and variant fields to `metadata` when present.
+- `TASKS.md` V19 expectation updated; `docs/decisions.md` line added.
+
+Checks: `act seed` fresh DB ok. `/store/products`: 27 products; Gold Winner 180 INR stock 13; Aashirvaad 285 stock 0; Sugar 58 stock 40; aliases/group/purchasePrices in metadata. `act smoke`: V3-V9 pass, V10 fails (fashion-only buyer agent order, as in F1). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4). Services stopped.
+
+Open: sugar has no separate "bag" variant; restock uses the `SUGAR` variant's `purchaseUnit`/`purchaseUnitQty`, and distributors.json keys sugar by `SUGAR` with bag prices.

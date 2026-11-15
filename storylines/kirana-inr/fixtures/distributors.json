@@ -1,0 +1,33 @@
+[
+  {
+    "id": "sri-balaji",
+    "name": "Sri Balaji Traders",
+    "kind": "human",
+    "creditDays": 15,
+    "terms": "15 days credit",
+    "scripted": {
+      "AASHIRVAAD_ATTA_5_KG": { "price": 255, "deliveryDays": 1, "scheme": "1 free per 10" },
+      "GOLD_WINNER_SUNFLOWER_OIL_1_L": { "price": 176, "deliveryDays": 1 },
+      "SUGAR": { "price": 2700, "deliveryDays": 1 }
+    }
+  },
+  {
+    "id": "chennai-wholesale",
+    "name": "Chennai Wholesale Agent",
+    "kind": "agent",
+    "creditDays": 0,
+    "terms": "UPI on delivery",
+    "items": {
+      "AASHIRVAAD_ATTA_5_KG": { "listPrice": 250, "listDays": 3 },
+      "GOLD_WINNER_SUNFLOWER_OIL_1_L": { "listPrice": 174, "listDays": 2 },
+      "SUGAR": {
+        "listPrice": 2650,
+        "listDays": 2,
+        "truckPrice": 2550,
+        "truckDays": 6,
+        "floorPrice": 2520
+      }
+    },
+    "upsell": { "sku": "CHAKRA_GOLD_TEA_250_G", "qty": 48, "discountPct": 8 }
+  }
+]
