@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# pre-commit: gitleaks, eslint + prettier on staged files, env and docs warnings (skip: SKIP_ACT_HOOKS=1)
+[ "${SKIP_ACT_HOOKS:-}" = 1 ] && exit 0
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+
+# 1. secrets
+if command -v gitleaks >/dev/null; then
+  if ! gitleaks git --pre-commit --staged --no-banner --redact 2>/dev/null; then
+    if ! gitleaks protect --staged --no-banner --redact; then fail=1; fi
+  fi
+else
+  echo "pre-commit: warning: gitleaks not installed, secret scan skipped" >&2
+fi
+
+# 2. eslint + prettier per app on staged code files
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|mjs)$' | grep -Ev '(^|/)(node_modules|\.next|dist)/' || true)
+for app in $(echo "$staged" | grep -E '^apps/[^/]+/' | cut -d/ -f2 | sort -u); do
+  files=$(echo "$staged" | grep "^apps/$app/" | sed "s#^apps/$app/##")
+  # shellcheck disable=SC2086
+  (cd "apps/$app" && pnpm exec eslint $files && pnpm exec prettier --check $files) || fail=1
+done
+rootfiles=$(echo "$staged" | grep -Ev '^apps/' || true)
+if [ -n "$rootfiles" ]; then
+  # shellcheck disable=SC2086
+  (pnpm exec eslint $rootfiles && pnpm exec prettier --check $rootfiles) || fail=1
+fi
+
+# 3. warn: new process.env.X not in the app's .env.template
+for f in $staged; do
+  app=$(echo "$f" | sed -n 's#^apps/\([^/]*\)/.*#\1#p')
+  tpl="apps/$app/.env.template"
+  [ -n "$app" ] && [ -f "$tpl" ] || continue
+  for v in $(git diff --cached -U0 -- "$f" | grep '^+' | grep -o 'process\.env\.[A-Za-z_][A-Za-z0-9_]*' | sed 's/process\.env\.//' | sort -u); do
+    case "$v" in NODE_ENV|PORT|CI) continue ;; esac
+    grep -q "^#\? *$v=" "$tpl" || echo "pre-commit: warning: $f uses process.env.$v, not in $tpl" >&2
+  done
+done
+
+# 4. warn: untracked docs
+untracked=$(git ls-files --others --exclude-standard -- docs)
+[ -n "$untracked" ] && echo "pre-commit: warning: untracked files under docs/: $(echo $untracked)" >&2
+
+exit $fail
