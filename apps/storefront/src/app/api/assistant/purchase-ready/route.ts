@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { atLeast } from "@lib/ai/policy"
 import { getConsents } from "@lib/ai/consent-client"
+import { getPaymentAdapter } from "@lib/payment"
 import { sessionFromRequest } from "@lib/ai/wallet"
 import { storyline } from "@lib/storyline"
 
@@ -20,6 +21,7 @@ export async function GET() {
     : { consent: null, receipts: [] }
   return NextResponse.json({
     cap: agentCap(),
+    payment: getPaymentAdapter().id,
     canPurchase: atLeast("L2"),
     pending: pending ? { total: pending.quotedTotalMinor / 100, currency: pending.currency } : null,
     hasConsent: !!consent && consent.checkout_ref === pending?.sessionId,

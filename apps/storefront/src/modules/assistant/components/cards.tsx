@@ -726,6 +726,69 @@ function PayForm({
   )
 }
 
+/** Storylines with `payment: "manual"` have no card field: a plain confirm places the order. */
+function ManualPayCard({
+  total,
+  capMinor,
+  knownEmail,
+  onOutcome,
+}: {
+  total: number
+  capMinor?: number
+  knownEmail?: string
+  onOutcome: (outcome: PayOutcome) => void
+}) {
+  const [email, setEmail] = useState(knownEmail ?? "")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const limit = capMinor ? `up to ${fmt(capMinor)}` : "up to the agent spending limit"
+
+  const place = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const consent = await fetch("/api/assistant/payment-method", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ buyerEmail: email }),
+      })
+      if (!consent.ok) throw new Error((await consent.json()).message ?? "Payment isn't available.")
+
+      const res = await fetch("/api/assistant/purchase", { method: "POST" })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message ?? "The purchase couldn't be completed.")
+
+      if (data.status === "completed") onOutcome({ paid: { purchase: data } })
+      else if (data.status === "price_changed") onOutcome({ text: `The total changed from ${data.quoted} to ${data.total}.` })
+      else setError(data.message ?? "The order couldn't be placed.")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4">
+      <h3 className="text-sm font-bold text-brand-ink">Place order · {fmt(Math.round(total * 100))}</h3>
+      {!knownEmail && (
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email for the order"
+          className="w-full rounded-full border border-brand-line bg-brand-soft px-4 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+        />
+      )}
+      <p className="text-xs text-brand-ink2">No payment is taken in this demo. The assistant can place this order {limit}.</p>
+      <button onClick={place} disabled={busy || !email.includes("@")} className={`${btnPrimary} w-full`}>
+        {busy ? "Placing…" : "Place order"}
+      </button>
+      {error && <p className="text-sm text-brand-error">{error}</p>}
+    </div>
+  )
+}
+
 export function PaymentCard({
   total,
   currency,
@@ -733,6 +796,7 @@ export function PaymentCard({
   knownEmail,
   country,
   postalCode,
+  manual,
   onOutcome,
 }: {
   total: number
@@ -741,8 +805,10 @@ export function PaymentCard({
   knownEmail?: string
   country?: string
   postalCode?: string
+  manual?: boolean
   onOutcome: (outcome: PayOutcome) => void
 }) {
+  if (manual) return <ManualPayCard total={total} capMinor={capMinor} knownEmail={knownEmail} onOutcome={onOutcome} />
   return (
     <div className="max-w-sm rounded-xl border border-brand-line bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
