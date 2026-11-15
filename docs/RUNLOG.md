@@ -392,3 +392,16 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
 - Decisions: Sri Balaji's list prices (255 / 177 / 2700) and floors (252 / 175 / 2670) are above Chennai's list (250 / 174 / 2650) for every item; stock small (20 / 40 / 3).
   Chennai floors: atta 244, oil 168, sugar 2520. Tea upsell has a base `listPrice` 135 (data) with 8% off.
 - Open: the backend engine still imports the old helpers until G3 (backend does not run correctly between G1 and G3).
+
+## G2 — Distributor agent service (A2A) (2026-11-15)
+
+- Changed: new `apps/supplier-agent/` (`src/main.ts` A2A server + console API, `src/agent.ts` pricing/counter/order state,
+  `src/llm.ts` Sarvam via the OpenAI SDK, `.env.template`), `pnpm-lock.yaml`, `scripts/act-run` (`act run suppliers`, part of `all`,
+  stopped by `run stop`), `scripts/_lib.sh` (agent ports `7100+10*slot+i`, `SUPPLIER_AGENT_URLS`, Sarvam names read from the
+  main `apps/voice/.env` by name), `AGENTS.md` (port line), `docs/kirana-trd.md` 16.2/16.3 wording.
+- Checks (slot 2, kirana-inr): `act run suppliers` printed one line per agent (7120, 7121); agent card loads on both; `quote` to Chennai
+  returns list + truck offers and the tea upsell (model call ok); `counter` returns countered at 2535 then 2532 (>= floor 2520); `quote` to Sri Balaji
+  returns state `input-required` at once, `POST /console/tasks/:id/approve` then `getTask` returns `completed` with the offers artifact; no key -> 401.
+- Decisions: SDK 1.3.0 speaks A2A v1.0 (not 0.3); `input-required` ends the SDK's request loop, so the finished task is written to the task store directly;
+  `skill` field in the DataPart selects quote/counter/order; counter carries `delivery_days` to name the offer; the human's edits are not clamped, the model's are.
+- Open: Sri Balaji's timeout path (90 s) is checked in G3 with the full run.

@@ -25,17 +25,28 @@ STORYLINE_ID=${STORYLINE:-fashion-eur}
 if [ "$SLOT" = 0 ]; then DB=act_template; else DB=act_template_$SLOT; fi
 [ "$STORYLINE_ID" = fashion-eur ] || DB=${DB}_${STORYLINE_ID//-/_}
 
+# Distributor agents: one per distributor in the storyline's restock mandate list, port 7100 + 10*slot + index.
+supplier_ids() { node -p "(require('$ROOT/storylines/$STORYLINE_ID/storyline.json').restock?.mandate.distributors ?? []).join(' ')"; }
+supplier_port() { echo $((7100 + 10 * SLOT + $1)); }
+supplier_urls() { local i=0 out="" id; for id in $(supplier_ids); do out="$out${out:+,}$id=http://localhost:$(supplier_port $i)"; i=$((i+1)); done; echo "$out"; }
+
 # env_for <backend|storefront|voice|livekit>: run in a subshell; exports the main checkout's env file plus slot overrides.
 # The voice worker and LiveKit use the storefront env (agent key, model names) plus apps/voice/.env when present.
 env_for() {
   local app=$1
-  case "$1" in voice|livekit) app=storefront;; esac
+  case "$1" in voice|livekit) app=storefront;; supplier-*) app=backend;; esac
   set -a
   # shellcheck disable=SC1090
   . "$MAIN/apps/$app/.env"
   # shellcheck disable=SC1090
   if [ "$app" = storefront ] && [ "$1" != storefront ] && [ -f "$MAIN/apps/voice/.env" ]; then . "$MAIN/apps/voice/.env"; fi
+  # Language model settings (Sarvam, OpenAI-compatible) are shared with the voice worker; only those names are read.
+  if [ "$app" = backend ] && [ -f "$MAIN/apps/voice/.env" ]; then
+    local sarvam; sarvam=$(grep -E '^SARVAM_(API_KEY|BASE_URL|LLM_MODEL)=' "$MAIN/apps/voice/.env" || true)
+    [ -n "$sarvam" ] && eval "$sarvam"
+  fi
   set +a
+  export SUPPLIER_AGENT_URLS; SUPPLIER_AGENT_URLS=$(supplier_urls)
   export DATABASE_URL="${DATABASE_URL%/*}/$DB"
   export PUBLIC_ORIGIN="http://localhost:$SP" STOREFRONT_URL="http://localhost:$SP"
   export STORE_CORS="http://localhost:$SP" ADMIN_CORS="http://localhost:$BP"
