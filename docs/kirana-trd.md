@@ -1,147 +1,143 @@
-# TRD — Kirana Commerce Agent (Phase 1 demo MVP)
+# TRD — Kirana Commerce Agent (Phase 1 POC, hackathon)
 
-> **Status:** draft for review · **Date:** 2026-11-15 · **Source PRD:**
-> [Kirana Commerce Agent – PRD & Demo Flow](https://claude.ai/artifact/JkDY6WV3i8oYMVNrvDYuPy) · **Builds on:**
-> [`TRD.md`](./TRD.md) (template) and the POS channel on `task/F1-pos`
-> **Mode:** fast prototype, local only. Testing is the PRD demo flow (UC1–UC6) passing three times in a row. No
-> edge-case, negative or coverage suites.
+> **Status:** approved for autonomous run · **Date:** 2026-11-15 · **Source PRD:**
+> [Kirana Commerce Agent – PRD & Demo Flow](https://claude.ai/artifact/JkDY6WV3i8oYMVNrvDYuPy) · **UI sample:**
+> `soundbox-demo (2).html` (Soundbox counter only) · **Builds on:** [`TRD.md`](./TRD.md) (template) and the POS
+> channel (F1, `bc320f0`) · **Plan:** [`../TASKS.md`](../TASKS.md) Phase F
+> **Mode:** hackathon, speed first. Reuse what exists (here or in the community) and build only the gaps. Testing is
+> the PRD demo flow (UC1–UC6) passing three times in a row. No edge-case, negative or coverage suites.
 
 ## 1. Purpose and scope
 
-Phase 1 delivers one loop on this template: a shopper builds a bill by voice at a simulated Paytm Soundbox and pays an
-exact-amount QR. Stock and lost sales update. A Restock agent then buys from one human and one agent distributor
-within an owner mandate, approved by voice.
+Phase 1 proves one loop on this template, with three actors:
 
-**In scope:** PRD UC1–UC6, the Phase 1 demo flow, seed data with a reset button, and the fallback switches.
-**Out of scope (PRD "Not in Phase 1"):** real payments and deliveries, loans, login and accounts, GST invoicing.
-Dictation (UC7) and observation (UC8) modes are Phase 2, and the shopper-agent channel (UC9) is Phase 3. This TRD
-only says where those plug in (section 12).
+1. **Soundbox (counter) agent.** A shopper builds a bill by voice in Tamil/English. The owner reviews it, the shopper
+   pays an exact-amount QR, and stock and lost sales update.
+2. **Restock (purchase) agent.** It finds items running low, asks two distributors for quotes, negotiates, applies the
+   owner's mandate and gets approval before placing purchase orders.
+3. **Distributors.** A is a human who answers on a phone page. B is a simulated agent with fixed pricing rules.
 
-The design rule: **reuse what is built, add the smallest piece for each gap.** Section 3 maps every PRD capability to
-built code, an extension or new code.
+**In scope:** PRD UC1–UC6, the demo flow, the cleaned-up `kirana-inr` storyline with Tamil data, a reset button and
+fallbacks.
+**UI scope:** the Soundbox counter UI follows the sample file (section 7). The restock screen is a **basic Medusa
+Admin page** (section 9.6).
+**Out of scope:** real payments, Paytm, deliveries, loans, login, GST. Dictation (UC7), observation (UC8) and shopper
+agents (UC9) only get a "where it plugs in" line (section 13).
 
 ## 2. Decisions
 
-| ID  | Decision                                                                                                                                                                                                  | Why                                                                                                                                                      |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| K1  | The store is this template's Medusa backend. The PRD fallback (a plain SQLite/JSON store) is dropped.                                                                                                     | Catalog, carts, orders, stock, POS channel, policy caps and audit already exist. This answers the PRD's first open question.                             |
-| K2  | Everything is TypeScript: Medusa backend, Next.js storefront agent runtime (AI SDK), `apps/mcp`. No Python, no Mastra.                                                                                    | One language, matches the existing agent runtime. Answers the PRD's TypeScript-or-Python question.                                                       |
-| K3  | A new storyline, `kirana-chennai` (Murugan's shop, Tamil/English, PRD catalog), built on the POS channel. `kirana-inr` stays as it is.                                                                    | The PRD shop, language and catalog differ from `kirana-inr` (Sharma Kirana, Bengaluru, Hinglish). A new storyline keeps the existing smoke checks green. |
-| K4  | A **bill** is a Medusa cart in the POS sales channel. Paying the bill completes the checkout as a walk-in counter sale.                                                                                   | This is exactly what `task/F1-pos` built. No new bill model.                                                                                             |
-| K5  | Line states (auto-picked / needs choice / not available) are computed in code from seeded sales share and stock. They are not decided by the LLM.                                                         | Makes the demo repeatable (PRD risk "LLM picks a different item").                                                                                       |
-| K6  | Restock decisions (what to reorder, which offer, buy now or wait, mandate) are a pure function in code. The LLM writes only the spoken explanations, with a template string as fallback.                  | Same reason. The PRD rules are exact and fully stated.                                                                                                   |
-| K7  | Distributor B is a deterministic simulated agent (list, next-truck and floor prices, an upsell), not an LLM.                                                                                              | Repeatable negotiation that always lands on ₹2,520.                                                                                                      |
-| K8  | The mandate lives in the storyline (`restock.mandate`) and is enforced server-side when a purchase order is created. Phase 1 has no owner settings screen.                                                | The PRD says "owner sets once". The existing `policy_cap` has no weekly window or distributor allowlist.                                                 |
-| K9  | The audit log reuses `agent_trust.audit_event`.                                                                                                                                                           | A trail with principal, action, outcome and detail already exists.                                                                                       |
-| K10 | Payment stays on the `manual` adapter. The QR is a UPI intent for the exact amount. Paytm staging is an optional confirm path behind the same adapter (open question Q2).                                 | The template TRD's D10 keeps Stripe/INR out. `payment-paytm.md` is still an open extension.                                                              |
-| K11 | Voice is a browser page (a simulated Soundbox) using Sarvam Saaras (speech-to-text) and Bulbul (text-to-speech) through server routes. Fallbacks are Chrome `ta-IN` speech recognition, then typed input. | No hardware. Keys stay server-side.                                                                                                                      |
-| K12 | The reasoning model is set by the existing `MODEL_PROVIDER=openai-compatible`, pointed at Sarvam. If tool calling fails (Q3), use `MODEL_PROVIDER=anthropic`.                                             | No new provider code: `apps/storefront/src/lib/ai/config.ts` already supports this.                                                                      |
+| ID  | Decision                                                                                                                                                                                                                                                                     | Why                                                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | The store is this template's Medusa backend.                                                                                                                                                                                                                                 | Catalog, carts, orders, stock, POS channel, caps and audit already exist                                                                                            |
+| K2  | **A bill is a UCP cart; closing it is a UCP checkout.** No bill module, no bill tools. "Bill" is only the word the persona and the screen use.                                                                                                                               | One set of cart/checkout tools for every channel and agent (F1 rule: same tools, the channel is the only difference)                                                |
+| K3  | **Voice runs on LiveKit, in TypeScript** (`@livekit/agents` Node SDK) as a worker in `apps/voice`. No Python.                                                                                                                                                                | One language; LiveKit gives rooms, audio transport and turn handling. Settles `docs/extensions/voice-livekit.md`                                                    |
+| K4  | **Stage 1 is local Gemma 4** (`gemma4:latest` on Ollama, which has audio and tool calling): Gemma is the ears (audio → Tanglish text) and the brain (tool calls); the browser speaks the reply. **Stage 2 is Sarvam** (Saaras STT, Sarvam LLM, Bulbul TTS), switched by env. | Build and test every flow locally first. Tested 2026-11-15: Gemma 4 transcribed a Tamil clip exactly and a Tanglish clip closely when the prompt names the language |
+| K5  | **Clean up `kirana-inr`** into Murugan Stores, Chennai, Tamil/English, with the PRD catalog. No new storyline.                                                                                                                                                               | Old Hinglish Bengaluru data is replaced                                                                                                                             |
+| K6  | **Payment is `manual` only.** The exact-amount QR is drawn from the checkout total; the customer phone's **Pay** button (or `P`) completes the checkout. No Paytm.                                                                                                           | The adapter already exists                                                                                                                                          |
+| K7  | Item resolution (in stock / needs choice / out of stock) and restock decisions are pure functions in the backend, not LLM output. Fixed phrases ("bill pannu", "sari", "venaam", "aamaa", a number or brand while a choice is open) are matched in code.                     | The demo must be repeatable with a small local model                                                                                                                |
+| K8  | Distributor B is a deterministic simulator, not an LLM.                                                                                                                                                                                                                      | The negotiation must always land on ₹2,520                                                                                                                          |
+| K9  | The mandate lives in `storyline.json` and is enforced when a purchase order is created.                                                                                                                                                                                      | `policy_cap` has no weekly window or distributor list                                                                                                               |
+| K10 | Audit reuses `agent_trust.audit_event`. UCP cart and checkout calls are already audited by the agent gateway.                                                                                                                                                                | No new audit path                                                                                                                                                   |
+| K11 | The restock screen is a basic **Medusa Admin** page (admin SDK + `@medusajs/ui`).                                                                                                                                                                                            | Merchant-facing; reuses the admin login and UI kit                                                                                                                  |
 
-Placement (template TRD section 3.1): POS, merchant tools, the restock engine and the distributor endpoints go in the
-**template**, switched on by storyline fields, the same way POS is switched on by `channels: ["pos"]`. Storylines
-are JSON only (`docs/decisions.md`). Persona, catalog, aliases, sales stats, distributors, quotes and mandate go in the
-**storyline**. Each of these gets one line in `docs/decisions.md` through the `template-or-storyline` skill.
+Placement (template TRD 3.1): the new merchant routes, the restock engine, the distributor routes, the admin page and
+`apps/voice` go in the **template**, switched on by storyline fields (as POS is by `channels: ["pos"]`). Persona,
+catalog, aliases, sales stats, distributors, mandate and voice words go in the **storyline**. Each gets one line in
+`docs/decisions.md`.
 
-## 3. Capability map: PRD to code
+## 3. Reuse vs build
 
-| PRD capability                                                                                          | Status                      | Where it is / goes                                                                                     |
-| ------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Catalog, variants, prices, stock                                                                        | **Built**                   | Medusa product, pricing and inventory, seeded by `seed-storyline.ts` from `fixtures/catalog.json`      |
-| Counter (POS) sale: own sales channel, publishable key, Counter pickup at ₹0, walk-in buyer, no address | **Built (F1, uncommitted)** | `lib/pos.ts`, `lib/pos-channel.ts`, `middlewares.ts`, `seed-storyline.ts` POS block                    |
-| Agent runtime with cart, checkout and purchase tools, autonomy levels, consent                          | **Built**                   | `storefront/src/lib/ai/tools.ts`, `policy.ts`, `api/assistant/route.ts` (POS purchase flow in F1)      |
-| Payment without a provider                                                                              | **Built**                   | `manual` payment adapter (`storefront/src/lib/payment/`)                                               |
-| Audit trail                                                                                             | **Built**                   | `agent_trust.audit_event`                                                                              |
-| Agent registry entries for the procurement agent and supplier                                           | **Placeholder → activate**  | `agents/procurement.json`, `agents/supplier-3p.json`                                                   |
-| Tamil/English aliases, sales share, avg daily sales, price history                                      | **Extend**                  | New optional fields in `catalog.json`, stored in product/variant `metadata`                            |
-| Merchant tools (`check_stock` … `create_purchase_order`)                                                | **New**                     | Backend routes `/merchant/*` (section 6) plus one tool module shared by the counter and restock agents |
-| Bill line states, sanity check, merchant review                                                         | **New**                     | `/merchant/bills` routes and the review panel                                                          |
-| Exact-amount UPI QR, simulate payment, Paytm callback                                                   | **New (thin)**              | QR card in the counter page, `/merchant/bills/:id/pay`                                                 |
-| Lost-sale log, days-of-stock forecast, price trend                                                      | **New**                     | `kirana_ops` module (section 5) and `/merchant/forecast`                                               |
-| Restock agent, distributors A and B, mandate, voice approval                                            | **New**                     | Restock engine (backend), distributor pages and routes, `/restock` UI                                  |
-| Soundbox voice (Sarvam STT/TTS)                                                                         | **New**                     | `storefront/src/app/api/voice/*`, counter page                                                         |
-| Demo screen (Soundbox, audit log, Distributor A phone) and reset button                                 | **New**                     | Storefront route `/[countryCode]/demo`, `/merchant/demo/reset`                                         |
+Community checked on 2026-11-15 (Medusa integrations, npm/pkgstats, PyPI; links in Sources).
 
-## 4. Architecture
+| PRD need                                                      | Reuse                                                                                                                 | Build                                                                         | Notes                                                                                                                      |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Catalog, prices, stock                                        | Medusa (seeded from fixtures)                                                                                         | Tamil aliases and sales stats in `metadata`                                   | Section 5                                                                                                                  |
+| Bill: start, add, remove, total, void                         | **UCP cart**: `create_cart`, `update_cart`, `get_cart`, `cancel_checkout`                                             | —                                                                             | K2                                                                                                                         |
+| Counter sale: Counter pickup, walk-in buyer, no address       | **F1 POS channel** (`bc320f0`)                                                                                        | —                                                                             | Community POS (Agilo starter, `@narisolutions/medusa-plugin-pos`) is a separate tablet app; F1 follows Medusa's POS recipe |
+| Close bill, take payment, receipt                             | **UCP checkout**: `create_checkout`, `complete_checkout`, `get_checkout` + `manual` adapter                           | QR drawn from the total (`qrcode` npm)                                        | K6                                                                                                                         |
+| Item lookup by Tamil/English name, variant choice, substitute | Product search                                                                                                        | `check_stock` (alias match + resolution)                                      | Section 6                                                                                                                  |
+| Lost-sale log                                                 | —                                                                                                                     | `log_lost_sale` + `lost_sale` table                                           | Nothing in the community                                                                                                   |
+| Days of stock, price trend                                    | —                                                                                                                     | `get_forecast` (~50 lines)                                                    | `stock-monitoring` plugin only sends low-stock emails                                                                      |
+| Distributors, quotes, negotiation, purchase orders            | —                                                                                                                     | `kirana_ops` module, distributor routes                                       | PunchCommerce (buyer PunchOut), B2B credit and B2B quotes don't model buying from a supplier                               |
+| Restock agent, mandate, approval                              | Registry entries `procurement`, `supplier-3p` (activate)                                                              | Restock engine (pure rules)                                                   | Commercial tools only (Peak, Domo); none on Medusa                                                                         |
+| Restock screen                                                | Medusa Admin (admin SDK, `@medusajs/ui`)                                                                              | One admin route                                                               | K11                                                                                                                        |
+| Audit log                                                     | `agent_trust.audit_event`                                                                                             | —                                                                             | K10                                                                                                                        |
+| Voice transport, rooms, turn handling                         | **LiveKit server + `@livekit/agents` (Node)**                                                                         | `apps/voice` worker                                                           | Section 8                                                                                                                  |
+| Ears and brain, stage 1                                       | **Gemma 4 on Ollama** (audio + tools)                                                                                 | A small STT adapter that sends the clip to Gemma with the Tamil-kirana prompt | K4                                                                                                                         |
+| Ears, brain, voice, stage 2                                   | `@livekit/agents-plugin-sarvam` (STT, TTS), `@livekit/agents-plugin-openai` with Sarvam's OpenAI-compatible URL (LLM) | —                                                                             | K4                                                                                                                         |
+| Soundbox UI                                                   | Sample HTML, `@livekit/components-react`                                                                              | React port                                                                    | Section 7                                                                                                                  |
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    SB[Soundbox page<br/>push-to-talk, bill, QR]
-    MR[Merchant review<br/>+ restock panel]
-    AL[Audit log]
-    DA[Distributor A<br/>phone page]
-  end
-  subgraph Storefront[Next.js storefront]
-    VO[/api/voice/stt · tts/]
-    CA[Counter agent<br/>/api/assistant, POS flow]
-    RA[/api/restock/run<br/>explanations + summary/]
-  end
-  subgraph Backend[Medusa backend]
-    MT[/merchant/* tools/]
-    UCP[/ucp/carts · checkout-sessions<br/>+ posChannel middleware/]
-    RE[Restock engine<br/>pure rules]
-    DB[(Distributor B sim<br/>/distributors/b/*)]
-    KO[(kirana_ops module<br/>lost_sale · quote · purchase_order)]
-    AT[(agent_trust<br/>audit_event)]
-    MED[(Medusa product,<br/>inventory, cart, order)]
-  end
-  SARVAM[[Sarvam Saaras / Bulbul / LLM]]
-  SB --> VO --> SARVAM
-  SB --> CA --> MT
-  CA --> SARVAM
-  MR --> RA --> MT
-  MT --> UCP --> MED
-  MT --> KO
-  MT --> RE
-  RE --> DB
-  RE -->|quote request| DA
-  MT --> AT
-  AL -->|poll 1s| MT
-```
+**Net new code:** one Medusa module (4 tables), 6 merchant routes, 2 distributor routes, 2 pure functions, the B
+simulator, one admin page, one LiveKit worker with a Gemma STT adapter, and two storefront pages (counter,
+Distributor A).
 
-All agents read and write the shop **only through the merchant tools** (PRD functional requirement). There is one
-definition, used in two ways:
+## 4. Gaps
 
-- **Backend HTTP routes** `/merchant/*` hold the logic and are the single source of truth.
-- **`apps/storefront/src/lib/merchant/tools.ts`** wraps each route as an AI SDK tool for the counter and restock
-  agents.
-- **`apps/mcp`** registers the same routes as MCP tools (stdio), so Claude or an external agent can drive the shop
-  with the same interface. This is a stretch goal for Phase 1 and required by Phase 3.
+**Blocker:** UC1–UC6 can't run without it. **Demo:** affects the demo's look or reliability.
 
-The counter agent is the existing shopper agent running with the POS purchase flow (F1). Its tool set grows to the
-merchant tools; the web tools stay for the `web` channel.
+| #   | Gap                                                                                                                                               | Severity          | Closed by                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| G1  | `kirana-inr` is Sharma Kirana, Bengaluru, Hinglish, 27 Hindi-named products; no PRD items or Tamil aliases                                        | Blocker           | F2                                                                 |
+| G2  | ~~POS work uncommitted; POS key not exported~~                                                                                                    | Closed            | F1 (`bc320f0`)                                                     |
+| G3  | Product search can't match Tamil/English names or decide auto-pick vs choice vs substitute                                                        | Blocker           | F3 (`check_stock`)                                                 |
+| G4  | No lost-sale storage                                                                                                                              | Blocker           | F3                                                                 |
+| G5  | No sales history to forecast from                                                                                                                 | Blocker           | F2 seeds `avgDailySales`; F3 computes days left live               |
+| G6  | No distributor, quote, negotiation or PO concepts                                                                                                 | Blocker           | F6                                                                 |
+| G7  | `policy_cap` has no weekly limit, distributor list or approval threshold                                                                          | Blocker           | F6 (mandate in the storyline)                                      |
+| G8  | No voice in the repo; the `act` harness doesn't start a LiveKit server or worker                                                                  | Blocker for voice | F4 (`act run voice`, preflight)                                    |
+| G9  | Gemma transcribes Tanglish only when the prompt names the language; spellings are approximate ("Aashavadha", "panunga")                           | Demo              | F4 prompt + F3 fuzzy alias match + K7 phrase matching              |
+| G10 | Medusa reserves stock at order and lowers `stocked_quantity` only at fulfilment                                                                   | Demo              | Show **available = stocked − reserved**; reset clears reservations |
+| G11 | Kirana policy caps come from `*_EUR` env amounts; the counter needs autonomy L2                                                                   | Demo              | Check the ₹ caps allow ₹445; L2 for the counter                    |
+| G12 | Sarvam model names differ by source; the Node Sarvam plugin supports `saaras:v3` (not v4); Bulbul `v4-flash` support in the plugin is unconfirmed | Stage 2           | F8: pin names in env; fall back to `bulbul:v3`                     |
+| G13 | Bulbul may read romanised Tamil badly                                                                                                             | Stage 2           | F8: `{display, speech}` reply (Tamil script for speech) if needed  |
+| G14 | The Distributor A page on a real phone needs a LAN-reachable URL                                                                                  | Demo              | Iframe or second window by default                                 |
 
-## 5. Data model
+**UI sample vs PRD:**
 
-### 5.1 Storyline (`storylines/kirana-chennai/storyline.json`)
+| Item                     | PRD                                                                                                  | UI sample                                              | Use                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------ |
+| Gold Winner 1 L          | ₹185                                                                                                 | ₹180                                                   | **₹180**, bill **₹445**        |
+| Oil phrase               | "Oru sooriyagandhi ennai"                                                                            | "Oru sunflower oil"                                    | Both, through aliases          |
+| Out-of-stock reply       | "Out of stock. Pillsbury 5 kg is ₹265. Add it?"                                                      | "Aashirvaad illa. Pillsbury 5 kg ₹265. Add pannatuma?" | Sample                         |
+| Tool names               | `create_bill`, `add_to_bill`, `confirm_payment`; sample adds `remove_from_bill`, `create_dynamic_qr` | —                                                      | **UCP cart and checkout** (K2) |
+| "Venaam" removes an item | Phase 2                                                                                              | Works                                                  | Phase 1, through `update_cart` |
+| Keys                     | —                                                                                                    | `D` owner confirm, `P` pay                             | Sample                         |
 
-The existing schema in `packages/core/src/storyline.ts` plus one optional `restock` block:
+## 5. Storyline cleanup: `kirana-inr` in Tamil
+
+### 5.1 Manifest (`storylines/kirana-inr/storyline.json`)
 
 ```jsonc
 {
-  "id": "kirana-chennai",
+  "id": "kirana-inr",
   "brand": {
     "storeName": "Murugan Stores",
-    "agentName": "Kanmani",
-    "persona": "…Tamil/English, short spoken replies…",
+    "agentName": "Soundbox agent",
+    "persona": "You are the Soundbox agent at Murugan Stores, a kirana in Chennai. Reply in one short Tanglish sentence (Tamil in Latin script, English item names), as spoken at a shop counter. Call the cart the bill. Greet with 'Vanakkam! Murugan Stores. Enna venum?'. Never quote a price the tools did not return.",
+    "colors": { "primary": "#002e6e", "accent": "#00baf2" },
   },
   "region": {
     "name": "India",
     "currencyCode": "inr",
     "countries": ["in"],
-    "locale": "ta-IN",
+    "locale": "en-IN",
   },
   "payment": "manual",
   "channels": ["pos"],
   "store": {
-    "address": { "street": "…", "city": "Chennai", "postalCode": "600017" },
-    "upiVpa": "murugan@paytm",
+    "address": {
+      "street": "14 Usman Road, T. Nagar",
+      "city": "Chennai",
+      "postalCode": "600017",
+    },
+    "upiVpa": "muruganstores@upi",
   },
   "voice": {
-    "sttLanguage": "ta-IN",
-    "ttsSpeaker": "<bulbul speaker>",
-    "yesWords": ["aamaa", "sari", "yes", "ok"],
-    "billWords": ["bill pannu", "that's all"],
+    "language": "ta-IN",
+    "sttPrompt": "A shopper at a Tamil kirana shop in Chennai speaks Tamil mixed with English item names. Transcribe the audio in Latin script (Tanglish), keeping brand names in English. Output only the transcript.",
+    "yesWords": ["aamaa", "sari", "seri", "yes", "ok", "podunga", "add"],
+    "billWords": ["bill pannu", "bill panunga", "that's all", "bill"],
+    "removeWords": ["venaam", "vendam", "remove", "cancel"],
   },
   "restock": {
     "reorderDays": 15,
@@ -150,279 +146,386 @@ The existing schema in `packages/core/src/storyline.ts` plus one optional `resto
       "approvalAbove": 5000,
       "distributors": ["sri-balaji", "chennai-wholesale"],
     },
-    "distributors": "./fixtures/distributors.json",
   },
   "fixtures": "./fixtures",
   "smoke": { "productQuery": "atta" },
 }
 ```
 
-New schema fields: `store.upiVpa`, `voice` and `restock`, all optional. `locale: "ta-IN"` must still format ₹
-correctly with `Intl` (check during F2; if not, keep `en-IN`). Brand and agent names above are placeholders for the
-owner to pick.
+New optional schema fields in `packages/core/src/storyline.ts`: `store.upiVpa`, `voice`, `restock`. The locale stays
+`en-IN` so ₹ formats as today.
 
-### 5.2 Catalog fixtures (`fixtures/catalog.json`), extended
+### 5.2 Fixtures
 
-Each product may carry these optional fields, written to `metadata` by `seed-storyline.ts`:
+`fixtures/catalog.json` is replaced: the 27 Hindi-named products go; the PRD key items and about 20 Tamil fillers
+come in. Optional fields go to `metadata`:
 
-| Field               | Level   | Example                                                 | Used by                                   |
-| ------------------- | ------- | ------------------------------------------------------- | ----------------------------------------- |
-| `aliases`           | product | `["சூரியகாந்தி எண்ணெய்", "sooriyagandhi ennai", "oil"]` | `check_stock` matching                    |
-| `group`             | product | `"sunflower-oil"`                                       | variant choice across brands; substitutes |
-| `salesShare`        | variant | `0.43`                                                  | line state: auto-picked when ≥ 0.80       |
-| `avgDailySales`     | variant | `3`                                                     | forecast                                  |
-| `reorderQty`        | variant | `30`                                                    | restock                                   |
-| `unit`              | variant | `"pouch"`, `"kg"`                                       | replies, purchase orders                  |
-| `purchasePrices`    | variant | `[168, 171, 174]` (oldest first)                        | price trend                               |
-| `lostSalesThisWeek` | variant | `5`                                                     | seeds `lost_sale` rows                    |
+| Field                                           | Level   | Example                                                                  | Used by                                           |
+| ----------------------------------------------- | ------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
+| `aliases`                                       | product | `["சூரியகாந்தி எண்ணெய்", "sooriyagandhi ennai", "sunflower oil", "oil"]` | `check_stock`                                     |
+| `group`                                         | product | `"sunflower-oil"`                                                        | choice options, substitutes                       |
+| `salesShare`                                    | variant | `0.43`                                                                   | auto-pick when ≥ 0.80                             |
+| `avgDailySales`                                 | variant | `3`                                                                      | forecast                                          |
+| `reorderQty`, `purchaseUnit`, `purchaseUnitQty` | variant | `2`, `"bag"`, `50`                                                       | restock (sugar sold per kg, bought in 50 kg bags) |
+| `purchasePrices`                                | variant | `[168, 171, 174]` (oldest first)                                         | price trend                                       |
+| `lostSalesThisWeek`                             | variant | `5`                                                                      | seeds `lost_sale` rows                            |
 
-The seven PRD key items are seeded exactly as in the PRD table: Aashirvaad 5 kg (₹285, stock 0), Pillsbury Chakki
-5 kg (₹265, 20), Gold Winner 1 L (₹185, 13), Sundrop (₹195, 40), Freedom (₹170, 40), sugar loose (₹58/kg, 40 kg),
-Chakra Gold 250 g (₹150, 40). Add about 20 filler items with 20+ days of stock. Brand-named products are a demo
-fixture only. Sugar is sold per kg and bought in 50 kg bags, so `purchaseUnit: "bag"` and `purchaseUnitQty: 50`
-convert between the two.
+**Key items (seed exactly):**
 
-### 5.3 `kirana_ops` module (new, `apps/backend/src/modules/kirana-ops/`)
+| Item                          | Tamil aliases                                 | Price ₹ | Stock | Avg/day | Days left     | Group / share        | Trend   | Lost (wk) |
+| ----------------------------- | --------------------------------------------- | ------- | ----- | ------- | ------------- | -------------------- | ------- | --------- |
+| Aashirvaad atta 5 kg          | கோதுமை மாவு, godhumai maavu, Aashirvaad       | 285     | 0     | 2       | 0             | atta / 0.70          | stable  | 5         |
+| Pillsbury Chakki atta 5 kg    | கோதுமை மாவு, Pillsbury                        | 265     | 20    | 1       | 20            | atta / 0.30          | stable  | 0         |
+| Gold Winner sunflower oil 1 L | சூரியகாந்தி எண்ணெய், sooriyagandhi ennai, oil | 180     | 13    | 3       | 4 (after UC2) | sunflower-oil / 0.43 | rising  | 0         |
+| Sundrop sunflower oil 1 L     | sooriyagandhi ennai, Sundrop                  | 195     | 40    | 2       | 20            | sunflower-oil / 0.29 | —       | 0         |
+| Freedom sunflower oil 1 L     | sooriyagandhi ennai, Freedom                  | 170     | 40    | 2       | 20            | sunflower-oil / 0.28 | —       | 0         |
+| Sugar (loose, per kg)         | சர்க்கரை, சீனி, sakkarai, cheeni              | 58      | 40    | 5       | 8             | —                    | falling | 0         |
+| Chakra Gold tea 250 g         | டீ தூள், tea thool, Chakra Gold               | 150     | 40    | 2       | 20            | —                    | —       | 0         |
 
-| Model            | Fields                                                                                                                                                                                          | Notes                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `lost_sale`      | `id`, `variant_id`, `requested_text`, `qty`, `substitute_variant_id?`, `bill_id?`, `ts`                                                                                                         | One row per "not available" request, also when a substitute was sold |
-| `quote_request`  | `id`, `run_id`, `distributor_id`, `items` (json: variant, qty, days_left, trend), `status` (`sent`/`answered`/`expired`), `token`                                                               | `token` opens the Distributor A page without login                   |
-| `quote`          | `id`, `quote_request_id`, `distributor_id`, `variant_id`, `round`, `unit_price`, `delivery_date`, `scheme?`, `credit_days`, `kind` (`offer`/`counter`/`upsell`), `from` (`distributor`/`agent`) | Every offer and counter-offer, used for negotiation history          |
-| `purchase_order` | `id`, `run_id`, `distributor_id`, `lines` (json), `total`, `delivery_date`, `payment_terms`, `status` (`proposed`/`approved`/`placed`/`declined`)                                               | Created by `create_purchase_order`                                   |
-| `restock_run`    | `id`, `status` (`collecting`/`deciding`/`awaiting_approval`/`done`), `decisions` (json), `summary_text`                                                                                         | One per "Run restock check"                                          |
+Purchase prices for the trend: Gold Winner `[168, 171, 174]` (rising), sugar per bag `[2750, 2700, 2650]` (falling),
+Aashirvaad `[250, 252, 250]` (stable).
 
-Distributors are fixture data (`fixtures/distributors.json`), not a table: id, name, kind (`human`/`agent`), credit
-days, payment terms. For B it also holds per-item `listPrice`, `listDeliveryDays`, `truckPrice`, `truckDays`,
-`floorPrice` and an `upsell`. All of the PRD "Distributor quotes" table goes in this file.
+**Fillers** (20+ days of stock, with Tamil aliases): salt (உப்பு), rava (ரவை), Aavin milk 500 ml (பால்), toor dal
+(துவரம் பருப்பு), urad dal (உளுத்தம் பருப்பு), ponni rice (பொன்னி அரிசி), tamarind (புளி), sambar powder, rasam
+powder, chilli powder, turmeric (மஞ்சள்), mustard (கடுகு), coconut oil (தேங்காய் எண்ணெய்), groundnut oil (கடலை
+எண்ணெய்), Good Day biscuits, Marie biscuits, Mysore Pak, bath soap, detergent, agarbatti.
 
-Money is stored in major units (rupees), following the existing decision for kirana fixtures.
+`fixtures/customers.json` keeps one demo shopper. `fixtures/distributors.json` is new (section 9.3).
 
-### 5.4 Audit events (existing table)
+## 6. Backend (Medusa)
 
-`principal_type: "agent"`, `agent_client_id`: `counter` | `procurement` | `distributor-b`. Actions:
+### 6.1 Tools the agents use
 
-`bill.line_added`, `bill.needs_choice`, `lost_sale.logged`, `bill.confirmed`, `bill.paid`, `restock.started`,
-`forecast.computed`, `quote.requested`, `quote.received`, `quote.countered`, `quote.accepted`, `upsell.declined`,
-`decision.made`, `mandate.checked`, `approval.requested`, `approval.given`, `po.created`.
+The counter agent uses **UCP for the bill** and **new merchant routes** for what UCP doesn't do. Both are called with
+the same headers as `storefront/src/lib/ai/ucp-client.ts`: `Authorization: Agent <AGENT_FIRST_PARTY_KEY>`,
+`x-publishable-api-key: <POS key>`, the `UCP-Agent` header, and `Idempotency-Key` on writes.
 
-`detail` holds the numbers and the one-line reason (for example `"6 customers asked this week"`). The audit log panel
-shows `ts · actor · action · reason`.
+**Reused, UCP (no change):**
 
-## 6. Merchant tools (backend `/merchant/*`)
+| Counter step                       | UCP tool            | Route                                                                         |
+| ---------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
+| Start the bill                     | `create_cart`       | `POST /ucp/carts` (POS channel via the F1 middleware)                         |
+| Add, change qty, remove ("venaam") | `update_cart`       | `PUT /ucp/carts/:id` with the full `line_items`                               |
+| Show bill and total                | `get_cart`          | `GET /ucp/carts/:id`                                                          |
+| Owner confirms → QR                | `create_checkout`   | `POST /ucp/checkout-sessions` (walk-in, Counter pickup, `ready_for_complete`) |
+| Customer pays                      | `complete_checkout` | `POST /ucp/checkout-sessions/:id/complete` with the `manual` credential       |
+| Void                               | `cancel_checkout`   | `POST /ucp/checkout-sessions/:id/cancel`, then a new cart                     |
 
-Auth: Phase 1 has no accounts. Routes accept the first-party agent key (`Authorization: Agent <AGENT_FIRST_PARTY_KEY>`,
-already used by the agent gateway) or the POS publishable key. The Distributor A page uses its `quote_request.token`.
+**New, merchant routes (`apps/backend/src/api/merchant/*`):**
 
-| Tool (PRD)                   | Route                                           | Input → output                                                                       | Implementation                                                                                                                                                                |
-| ---------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_stock(item)`          | `GET /merchant/stock?q=`                        | text → `matches[]`: `{variant_id, title, price, unit, available, salesShare, group}` | Alias match first (exact, then normalised Tamil/Latin), then the existing product search. `available` = stocked − reserved from Medusa inventory                              |
-| `find_substitute(item)`      | `GET /merchant/substitute?variant_id=`          | → closest in-stock item in the same `group` (else the same category), nearest price  | Pure lookup                                                                                                                                                                   |
-| `create_bill(items)`         | `POST /merchant/bills`                          | `[{text, qty}]` → bill                                                               | Creates a POS cart through the UCP route with the POS key (F1 middleware applies), then runs `add_to_bill` per item                                                           |
-| `add_to_bill(item, qty)`     | `POST /merchant/bills/:id/lines`                | `{text \| variant_id, qty}` → bill with line states and running total                | Resolves the line state (6.1). Resolved lines become cart line items; unresolved ones are kept in `cart.metadata.draft_lines`                                                 |
-| _(choice)_                   | `POST /merchant/bills/:id/lines/:lineId/choose` | `{variant_id}` → bill                                                                | Resolves a "needs choice" or substitute chip                                                                                                                                  |
-| _(review)_                   | `PATCH /merchant/bills/:id/lines/:lineId`       | `{qty \| variant_id \| remove}` → bill                                               | Merchant correction. **Price is never an input.**                                                                                                                             |
-| `confirm_payment(bill_id)`   | `POST /merchant/bills/:id/pay`                  | `{source: "simulate" \| "paytm"}` → `{order_id, paid: true}`                         | Refuses while any line is unresolved. Creates and completes the UCP checkout session (walk-in, Counter pickup, `manual`). Medusa reserves stock, so `available` drops at once |
-| _(QR)_                       | `GET /merchant/bills/:id/qr`                    | → `{amount, upi_uri}`                                                                | `upi://pay?pa=<upiVpa>&pn=<storeName>&am=<total>&cu=INR&tr=<bill id>`                                                                                                         |
-| `log_lost_sale(item, qty)`   | `POST /merchant/lost-sales`                     | `{variant_id, text, qty, substitute_variant_id?}` → `{weekCount}`                    | Also called from inside `add_to_bill` for "not available" lines                                                                                                               |
-| `get_forecast(item)`         | `GET /merchant/forecast?variant_id=` (or all)   | → `{avgDailySales, available, daysLeft, trend, lostSalesWeek}`                       | `daysLeft = floor(available / avgDailySales)`. Trend: last vs first purchase price, ±2% band = stable                                                                         |
-| `create_purchase_order(...)` | `POST /merchant/purchase-orders`                | `{distributor_id, lines[{variant_id, qty, unit_price}], delivery_date, run_id}` → PO | **Mandate check runs here** (section 8.4). A PO above `approvalAbove` stays `proposed` until approved                                                                         |
-| _(approval)_                 | `POST /merchant/restock/:runId/approve`         | `{utterance}` → `{placed: [po]}`                                                     | Approves and places the run's proposed POs when the utterance matches `voice.yesWords`                                                                                        |
-| _(restock)_                  | `POST /merchant/restock`                        | → `{run_id}`                                                                         | Starts the engine (section 8)                                                                                                                                                 |
-| _(audit)_                    | `GET /merchant/audit?since=`                    | → events                                                                             | Polled every second by the audit panel                                                                                                                                        |
-| _(reset)_                    | `POST /merchant/demo/reset`                     | → ok                                                                                 | Section 10                                                                                                                                                                    |
+| Tool                         | Route                                                                                               | Input → output                                                                                                                                                                                                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_stock(item)`          | `GET /merchant/stock?q=`                                                                            | text → `{resolution, matches[]}`. `resolution` = `ok` (pick) / `choice` (up to 3 options) / `out` (with `substitute`), from 6.2. Each match: `{variant_id, sku, title, short, price, unit, available, salesShare, group}`. Covers the PRD's `find_substitute` |
+| `log_lost_sale(item, qty)`   | `POST /merchant/lost-sales`                                                                         | `{variant_id, text, qty, substitute_variant_id?}` → `{weekCount}`                                                                                                                                                                                             |
+| `get_forecast(item?)`        | `GET /merchant/forecast[?variant_id=]`                                                              | → `{avgDailySales, available, daysLeft, trend, lostSalesWeek}`. `daysLeft = floor(available / avgDailySales)`; trend = last vs first purchase price, ±2% = stable                                                                                             |
+| `create_purchase_order(...)` | `POST /merchant/purchase-orders`                                                                    | `{run_id, distributor_id, lines[{variant_id, qty, unit_price, free_qty?}], delivery_date}` → PO. **Mandate check here**                                                                                                                                       |
+| restock                      | `POST /merchant/restock` · `GET /merchant/restock/:runId` · `POST /merchant/restock/:runId/approve` | Section 9                                                                                                                                                                                                                                                     |
+| reset                        | `POST /merchant/demo/reset`                                                                         | Section 10                                                                                                                                                                                                                                                    |
 
-### 6.1 Line-state rules (pure function, unit-tested on the PRD cases only)
+The UIs read live events from the existing audit table through `GET /merchant/audit?since=` (a read-only list route).
 
-1. Get `matches` for the text. If nothing matches, the agent asks again; no line is added.
-2. Take the in-stock matches. If **none** is in stock: the line is **not available**, a lost sale is logged and the
-   substitute chip comes from `find_substitute`.
-3. One variant has `salesShare ≥ 0.80`, or it is this customer's usual (Phase 2): **auto-picked**, with a "change"
-   option.
-4. Otherwise: **needs choice**, with chips of up to 3 in-stock matches showing title and price.
-5. Sanity check: `qty > 20`, or a line total over 5 × the item's usual basket value, sets `confirm: "Did you mean…?"`.
-   The line stays unresolved until confirmed.
+### 6.2 Item resolution (pure function, unit-tested on the PRD cases only)
 
-## 7. Counter (Soundbox) flow — self-serve
+1. Match the text against aliases (exact, then normalised and fuzzy, Tamil or Latin, so "Aashavadha atta" still finds
+   Aashirvaad), then the existing product search. No match: empty result; the agent says "Sorry, puriyala. Item name
+   sollunga."
+2. The usual variant (share ≥ 0.80, or the brand the shopper named) is out of stock → **`out`**, with the nearest-price
+   in-stock item in the same `group` (else category) as `substitute`.
+3. A brand named and in stock, or one variant at share ≥ 0.80 → **`ok`**.
+4. Otherwise → **`choice`**, with up to 3 in-stock options.
+5. Sanity check: `qty > 20` → `confirm: "Did you mean …?"`.
 
-Route: `apps/storefront/src/app/[countryCode]/(pos)/counter/page.tsx`, a full-height Soundbox panel.
+`out` and `choice` are never stored in the cart; they live in the conversation and on screen until resolved (7.2).
 
-1. **Push-to-talk.** The browser records audio (MediaRecorder, webm/opus) and posts it to `POST /api/voice/stt`,
-   which calls Sarvam Saaras and returns `{text, language}`. Fallbacks, picked by a dev toggle: Chrome
-   `webkitSpeechRecognition` (`ta-IN`), then a text box.
-2. **Agent turn.** The text goes to the existing `/api/assistant` route with POS mode on. Tools available: merchant
-   tools only (`check_stock`, `find_substitute`, `add_to_bill`, `choose`, `log_lost_sale`). The persona asks for one
-   short spoken sentence in the shopper's language. Temperature 0.
-3. **Reply.** The text is shown on screen and sent to `POST /api/voice/tts` (Sarvam Bulbul, returns audio). If TTS
-   fails or sounds wrong, text only, or English TTS (dev toggle).
-4. **Bill panel** (live): lines with their states. Chips can be tapped or spoken; a spoken brand name triggers
-   `choose`.
-5. **"Bill pannu" / "that's all"** (matched in code against `voice.billWords`, no LLM) switches to **merchant
-   review**: the merchant can change qty, swap a variant or remove a line. The shopper UI has no price field
-   anywhere.
-6. **Confirm** (merchant tap): if every line is resolved, the QR card shows the exact amount, with a **Simulate
-   payment** button and a Paytm-staging wait when configured.
-7. **Paid:** `confirm_payment` runs, stock and lost-sale counters refresh, and the Soundbox says "₹450 received".
+### 6.3 `kirana_ops` module (`apps/backend/src/modules/kirana-ops/`)
 
-UC1–UC3 map onto this flow as in the PRD. UC2's bill is Pillsbury ₹265 + Gold Winner ₹185 = **₹450**; Gold Winner's
-available stock goes from 13 to 12, and Aashirvaad's lost-sale week count goes from 5 to 6.
+| Model            | Fields                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lost_sale`      | `id`, `variant_id`, `requested_text`, `qty`, `substitute_variant_id?`, `cart_id?`, `ts`                                                                                                                                              |
+| `restock_run`    | `id`, `status` (`collecting` / `negotiating` / `deciding` / `awaiting_approval` / `placed` / `cancelled`), `items` (json), `decisions` (json), `summary_text`, `summary_speech`                                                      |
+| `quote`          | `id`, `run_id`, `distributor_id`, `variant_id`, `round`, `unit_price`, `delivery_date`, `scheme?`, `credit_days`, `kind` (`offer` / `counter` / `upsell`), `from` (`distributor` / `agent`); for A, a `token` per run opens its page |
+| `purchase_order` | `id`, `run_id`, `distributor_id`, `lines` (json), `total`, `delivery_date`, `payment_terms`, `status` (`proposed` / `placed` / `declined`)                                                                                           |
 
-## 8. Restock agent
+Money is in rupees, as for the existing kirana fixtures.
 
-### 8.1 Trigger
+### 6.4 Audit actions (existing `audit_event`)
 
-A **"Run restock check"** button on the merchant panel calls `POST /merchant/restock`. A subscriber on
-`order.placed` also checks the threshold after each sale, but in Phase 1 it only logs `restock.suggested`; it never
-starts a run on its own.
+UCP cart and checkout calls are already logged by the agent gateway. New actions, with `agent_client_id` `counter`,
+`procurement` or `distributor-b`: `lost_sale.logged`, `restock.started`, `forecast.computed`, `quote.requested`,
+`quote.received`, `quote.countered`, `quote.accepted`, `upsell.declined`, `decision.made`, `mandate.checked`,
+`approval.requested`, `approval.given`, `po.created`. `detail` holds the numbers and a one-line reason ("6 customers
+asked this week").
 
-### 8.2 Engine (backend, `apps/backend/src/lib/restock/`)
+## 7. Soundbox counter UI (from the sample)
+
+Route `storefront/src/app/[countryCode]/(pos)/counter/page.tsx`: a React port of the sample. Layout, states and keys
+stay; the scripted logic is replaced by a LiveKit room and the tools above.
+
+### 7.1 Layout
+
+| Area                | Contents                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header              | Brand · **Dark screen**, **Voice** (speak replies on/off), **Debug** · **Play demo** (sends the scripted lines as text into the room)                                                                                                                                                                                                                                  |
+| Left: stage         | The **device**: 320×480 screen, "Kirana Commerce · TA · EN", key legend (`D` Pay, `B` QR, `C` Clr, `#` Del, `Hold` Ask), "YOUR BILL" lines, total, status strip (Ready / Listening / Thinking / Speaking / Owner review / Waiting for payment / Paid). Beside it, the **customer phone** (at QR time) with the amount and **Pay**                                      |
+| Right: conversation | "Counter agent · LIVE", timer, restart. Debug row: Speech in (Gemma or Saaras), Voice out (browser or Bulbul), agent-turn latency, lost sales for Aashirvaad. Thread: customer bubbles with English gloss, agent and owner bubbles, event dividers, tool lines (debug only). Footer: hold-to-talk mic, typed input, key hints; in debug, **Next step →** and the phase |
+
+### 7.2 Bill lines
+
+| State     | Look                                                                    | Comes from                                    |
+| --------- | ----------------------------------------------------------------------- | --------------------------------------------- |
+| `ok`      | Name, "1 × ₹265" (or "substitute"), amount, **NEW** badge on the latest | Cart line items                               |
+| `out`     | Red, struck through, "Out of stock · lost sale logged", "—"             | `check_stock` result, kept on screen          |
+| `choice`  | Amber, "Which one?", options 1–3 with price                             | `check_stock` result, until picked            |
+| `removed` | Faded, struck through                                                   | Line dropped by `update_cart`, kept on screen |
+
+The total is the cart total. The fly-in and total animation stay from the sample.
+
+### 7.3 Phases and keys
+
+| Phase        | Enter on                                         | Keys / actions                                                                                                                                         | Call                                                      |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `shopping`   | Restart: "Vanakkam! Murugan Stores. Enna venum?" | Hold Space/mic to talk; typed input; 1–3 pick; `#` remove last; `C` clear                                                                              | Agent turn (8); keys call `update_cart`                   |
+| `review`     | "Bill pannu" with no open choice                 | Banner "Owner: check the bill, press D to confirm"; owner edits qty or removes                                                                         | `update_cart`                                             |
+| `qr`         | `D` or `B`                                       | QR overlay "SCAN TO PAY · ANY UPI APP": `upi://pay?pa=<upiVpa>&pn=<storeName>&am=<total>&cu=INR&tr=<checkout id>` drawn with `qrcode`; phone shows Pay | `create_checkout`                                         |
+| `paid`       | Pay or `P`                                       | "PAYMENT RECEIVED · Stock updated · lost sale logged", chime, "445 rupees vandhuduchu. Nandri!"                                                        | `complete_checkout`, then `get_forecast`                  |
+| after `paid` | —                                                | Card: "6 customers asked for Aashirvaad this week. **Run restock check**"                                                                              | `POST /merchant/restock`; links to the admin restock page |
+
+Keys call the tools from a small storefront server route (`/api/counter`), reusing `ucp-client.ts` and the `manual`
+adapter, so they work even when voice is down. The page tells the agent what happened (8.2). `R` starts a new cart;
+**Reset data** resets the data.
+
+### 7.4 Script (UC1–UC3, matching the sample)
+
+| Shopper                        | Tools                                                                 | Agent says                                             | Screen                 |
+| ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------- |
+| "Aashirvaad atta 5 kg irukka?" | `check_stock` → out, substitute Pillsbury ₹265; `log_lost_sale` → 6   | "Aashirvaad illa. Pillsbury 5 kg ₹265. Add pannatuma?" | Out line; lost sales 6 |
+| "Sari"                         | `create_cart` + `update_cart`(Pillsbury) → 265                        | "Pillsbury add pannitten. Vera enna?"                  | + Pillsbury ₹265       |
+| "Oru sunflower oil"            | `check_stock` → choice (Gold Winner ₹180, Sundrop ₹195, Freedom ₹170) | "Gold Winner ₹180, Sundrop ₹195, illa Freedom ₹170?"   | Choice line            |
+| "Gold Winner" (or 1)           | `update_cart` → 445                                                   | "Gold Winner ₹180. Vera enna?"                         | Total ₹445             |
+| "Bill pannu"                   | —                                                                     | "Total 445 rupees. Owner, confirm pannunga."           | Review banner          |
+| Owner `D`                      | `create_checkout` → ₹445                                              | "Total 445 rupees. QR ready."                          | QR + phone             |
+| Customer Pay                   | `complete_checkout` → stock 13 → 12                                   | "445 rupees vandhuduchu. Nandri!"                      | Paid; restock card     |
+
+## 8. Voice agent (`apps/voice`, TypeScript, LiveKit)
+
+### 8.1 Pieces
+
+| Piece          | What                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| LiveKit server | `livekit-server --dev` (installed: 1.13.11; dev keys `devkey`/`secret`), started by `act run voice`; one room per counter session |
+| Worker         | `apps/voice` workspace package, `@livekit/agents` 1.x, `voice.AgentSession` with STT, LLM and (stage 2) TTS from env              |
+| Token route    | `storefront/src/app/api/livekit/token/route.ts` (`livekit-server-sdk`)                                                            |
+| Browser        | `@livekit/components-react` on the counter page: mic, agent audio, transcripts, data messages                                     |
+
+Push-to-talk: the page mutes the mic until Space or the mic button is held; on release the agent commits the turn
+(manual turn detection). This matches the sample and avoids the noisy-room problem.
+
+### 8.2 Agent and tools
+
+The agent takes the storyline persona as instructions. Its tools are thin `fetch` calls: the six UCP cart/checkout
+tools and `check_stock`, `log_lost_sale`, `get_forecast`, `approve_restock`. The cart id lives in the session's user
+data. When `check_stock` returns `out`, the tool wrapper logs the lost sale itself, so it's never skipped.
+
+Phrase matching runs in code before the LLM (K7): `billWords` → review, `removeWords` → `update_cart` without the last
+line, `yesWords` while a substitute or restock approval is pending → add it or approve, a digit or brand name while a
+choice is open → `update_cart`.
+
+After each tool call the worker publishes `{type: "tool", name, args, result, cart}` on data topic `kc.events`; the
+page renders the bill and debug lines from it. Transcripts come from LiveKit. Typed input and Play demo go in as text
+on `lk.chat`. Key actions come back on `kc.ui` and are added to the chat context ("Owner confirmed, QR for ₹445").
+
+### 8.3 Stages
+
+|             | Stage 1 (local, default)                                                                                                                              | Stage 2 (Sarvam)                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Ears (STT)  | `GemmaSTT` adapter: sends the push-to-talk clip (WAV, ≤ 30 s) to Ollama `/v1/chat/completions` as `input_audio` with `voice.sttPrompt`, temperature 0 | `@livekit/agents-plugin-sarvam` STT (`saaras:v3`)                                        |
+| Brain (LLM) | `@livekit/agents-plugin-openai` LLM, `baseURL` = Ollama, model `gemma4:latest`                                                                        | Same plugin, `baseURL` = Sarvam, `sarvam-30b` (or `105b`)                                |
+| Voice (TTS) | None in the worker; the page speaks the agent transcript with the browser voice (`en-IN`)                                                             | `@livekit/agents-plugin-sarvam` TTS (`bulbul:v4-flash`, else `bulbul:v3`), Tamil speaker |
+| Switch      | `VOICE_STAGE=local`                                                                                                                                   | `VOICE_STAGE=sarvam` + `SARVAM_API_KEY`                                                  |
+
+### 8.4 Fallbacks
+
+| Failure                | Fallback                                                                    |
+| ---------------------- | --------------------------------------------------------------------------- |
+| STT wrong or slow      | Typed input (same room, text path)                                          |
+| LLM off-script         | Phrase matching covers the demo lines; temperature 0; stage 2 `sarvam-105b` |
+| Voice sounds off       | Voice switch off; text only                                                 |
+| LiveKit or worker down | Keys still drive UCP (7.3); backup video                                    |
+
+## 9. Restock (purchase) agent and distributors
+
+### 9.1 Trigger
+
+The **Run restock check** card or the admin page button calls `POST /merchant/restock` → `{run_id}`. No automatic
+trigger in Phase 1.
+
+### 9.2 Engine (`apps/backend/src/lib/restock/`, TypeScript)
 
 ```
 run():
-  items   = get_forecast(all) where daysLeft <= reorderDays          // Chakra Gold (20) drops out
-  urgency = daysLeft == 0 ? "out" : lostSalesWeek > 0 ? "high" : "normal"
+  items = get_forecast(all) where daysLeft <= reorderDays     // Aashirvaad 0, Gold Winner 4, sugar 8; tea 20 skipped
   in parallel:
-    A: create quote_request(token) → wait up to 120 s (auto-reply after 20 s when the fallback is on)
-    B: request offers → negotiate up to 3 rounds per item (8.3)
-  decide(items, offers)            // pure function, 8.4
-  mandate_check(decisions)         // 8.4
-  create_purchase_order(...) per distributor → status "proposed"
-  summary = template(decisions)     // LLM rewrite optional
-  status = awaiting_approval
+    A: quote token → wait ≤ 120 s (scripted auto-reply after 20 s when the toggle is on)
+    B: offers → negotiate ≤ 3 rounds per item (9.4)
+  decisions = decide(items, offers); mandate_check(decisions)   // pure, 9.5
+  POs "proposed"; summary_text + summary_speech from a template; status = awaiting_approval
+approve(utterance | button): yesWords or the admin button → POs "placed"
 ```
 
-The run's state lives in `restock_run`. Each step writes an audit event, and the UI streams progress by polling
-`/merchant/audit`.
+The restock agent is backend code, not an LLM loop. The voice agent speaks `summary_speech` and calls
+`approve_restock` when the owner says "Aamaa".
 
-### 8.3 Distributors
+### 9.3 Distributors (`fixtures/distributors.json`)
 
-**A: Sri Balaji Traders (human).** A storefront page `/distributor/[token]`, sized for a phone. It shows the shop's
-request (item, qty) and a form per item: price, delivery date, scheme (free text, e.g. "1 free per 10"). Submitting
-calls `POST /distributors/a/quotes/:token`. Credit is 15 days. If the 20 s auto-reply is on, the scripted quote
-from the fixtures is posted for them. No login.
+```jsonc
+[
+  {
+    "id": "sri-balaji",
+    "name": "Sri Balaji Traders",
+    "kind": "human",
+    "creditDays": 15,
+    "terms": "15 days credit",
+    "scripted": {
+      "<sku atta>": {
+        "price": 255,
+        "deliveryDays": 1,
+        "scheme": "1 free per 10",
+      },
+      "<sku oil>": { "price": 176, "deliveryDays": 1 },
+      "<sku sugar bag>": { "price": 2700, "deliveryDays": 1 },
+    },
+  },
+  {
+    "id": "chennai-wholesale",
+    "name": "Chennai Wholesale Agent",
+    "kind": "agent",
+    "creditDays": 0,
+    "terms": "UPI on delivery",
+    "items": {
+      "<sku atta>": { "listPrice": 250, "listDays": 3 },
+      "<sku oil>": { "listPrice": 174, "listDays": 2 },
+      "<sku sugar bag>": {
+        "listPrice": 2650,
+        "listDays": 2,
+        "truckPrice": 2550,
+        "truckDays": 6,
+        "floorPrice": 2520,
+      },
+    },
+    "upsell": { "sku": "<sku tea>", "qty": 48, "discountPct": 8 },
+  },
+]
+```
 
-**B: Chennai Wholesale (simulated agent).** Backend routes `/distributors/b/offers` and `/distributors/b/counter`,
-deterministic from `distributors.json`:
+**A: Sri Balaji (human).** Storefront phone page `/distributor/[token]`, no login: "Murugan Stores needs:", then a
+price, delivery date and scheme per item, and **Send quote** (`POST /distributors/a/quotes/:token`).
 
-| Call                                              | Response rule                                                                                                                |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Offer request for an item, with a "can wait" flag | Can't wait: `listPrice` at `listDeliveryDays`. Can wait: `truckPrice` at `truckDays`                                         |
-| Counter at price p                                | `p ≥ floor` → accept p. Otherwise reply `max(floor, previous − step)`. In the last round reply `floor` and attach the upsell |
+**B: Chennai Wholesale (simulated).** `POST /distributors/b/offers` and `POST /distributors/b/counter`, registered as
+`supplier-3p` (now `active`). JSON over HTTP; `a2a` stays the Phase 3 target.
 
-Sugar (PRD script): agent offers 2,450 → B says truck price 2,550 → agent offers 2,500 → B says lowest 2,520 and
-offers 48 Chakra Gold at 8% off → agent accepts sugar at **2,520** and declines the tea. The agent's offers are set
-by code: round 1 = 4% under the truck price, round 2 = halfway. The registry entry `supplier-3p` becomes `active` for
-this simulator (transport is plain JSON over HTTP; the `a2a` channel stays the Phase 3 target).
+### 9.4 Negotiation with B (deterministic)
 
-### 8.4 Decision rules (pure function `decide`, from the PRD Rules)
+| Call                                                   | Rule                                                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Offer, can't wait                                      | `listPrice` in `listDays`                                                                |
+| Offer, can wait (falling trend, truck arrives in time) | `truckPrice` in `truckDays`                                                              |
+| Counter at p                                           | p ≥ floor: accept; else `max(floor, previous − step)`; last round: floor plus the upsell |
+| Agent's counters                                       | Round 1 = 4% under truck (₹2,450); round 2 = halfway (₹2,500); then accept the floor     |
 
-Per item:
+### 9.5 Decision rules and mandate (pure functions)
 
-1. Skip if `daysLeft > reorderDays`, however good the discount. This also blocks every upsell for such an item.
-2. Keep only offers that arrive in time: `deliveryDays < daysLeft`. If `daysLeft == 0`, pick the **fastest**
-   offer. On a tie, the lower effective price wins (the scheme lowers the price, e.g. 1 free per 10).
-3. Trend **rising**: buy now, the cheapest offer that arrives in time.
-4. Trend **falling**: take the later, cheaper delivery if it still arrives in time.
-5. Credit terms break ties: 15 days credit beats UPI on delivery at equal price.
-6. The reason line names the deciding fact and the lost sales ("6 customers asked this week").
+1. Skip if `daysLeft > reorderDays`, whatever the discount (blocks the tea upsell).
+2. Keep offers that arrive before stock runs out. `daysLeft == 0` → the **fastest**. Compare on effective price (a
+   scheme lowers it).
+3. **Rising** trend: buy now, cheapest in time. **Falling**: the later, cheaper delivery if still in time.
+4. Equal price: credit terms win. The reason names the deciding fact and the lost sales.
 
-Mandate check, in `create_purchase_order` and in the engine before approval:
+Mandate (engine and `create_purchase_order`): approved distributor; this week's placed POs plus the new total ≤
+₹15,000; a run over ₹5,000 needs approval, once per run.
 
-- The distributor must be in `mandate.distributors`.
-- This week's placed POs + the new total must be ≤ `weeklyLimit`. Otherwise the line is declined with a reason.
-  (The tea upsell, ≈ ₹5,960, would take the total to ≈ ₹18,770.)
-- A total above `approvalAbove` needs voice approval. Phase 1 asks once for the whole run.
+**Expected:** A ₹2,550 (Aashirvaad 10 + 1 free, tomorrow, credit). B ₹10,260 (Gold Winner 30 × ₹174 in 2 days +
+sugar 2 × ₹2,520 on the 6-day truck). Total **₹12,810**. Tea declined (≈ ₹18,770 with it). Sugar saving **₹360**.
+Summary speech is the PRD line, ending "Order pannattuma?".
 
-Expected result for the PRD data: A ₹2,550 (Aashirvaad 10 + 1 free, tomorrow, 15 days credit); B ₹10,260 (Gold
-Winner 30 × 174 in 2 days + sugar 2 × 2,520 on the 6-day truck); total **₹12,810**; tea declined; sugar saving vs A
-**₹360**.
+### 9.6 Restock screen: basic Medusa Admin page
 
-### 8.5 Approval
+`apps/backend/src/admin/routes/restock/page.tsx` (admin SDK route, `@medusajs/ui`), in the admin sidebar as
+"Restock":
 
-The summary line (PRD text) is spoken through TTS on the Soundbox and shown on screen. The owner presses talk. STT
-text is matched against `voice.yesWords` in code (`aamaa`, `sari`, `yes`), then `POST /merchant/restock/:runId/approve`
-places both POs, writes `approval.given` and `po.created` to the audit log, and shows the two POs. Anything else
-keeps the run in `awaiting_approval`.
+1. **Items** table: item, available, avg/day, days left, trend, lost sales this week (from `get_forecast`).
+2. **Run restock check** button → `POST /merchant/restock`; the page polls `GET /merchant/restock/:runId` every second.
+3. **Offers** per item and distributor, the negotiation rounds, and the **decisions** with reasons.
+4. **Totals** against the weekly limit, the declined upsell, and **Approve** (or say "Aamaa" at the Soundbox).
+5. **Purchase orders** once placed, and a link to open the Distributor A page.
 
-## 9. Demo screen
+Admin routes call the merchant routes with the admin session. A richer restock UI is later work.
 
-Route `/[countryCode]/demo`: three columns at 1440 px wide.
+## 10. Seed and reset
 
-| Left                                                                                                                                    | Middle                                                      | Right                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Soundbox: talk button, transcript, bill, QR, merchant review, then the restock panel (days left and trend per item, decisions, Approve) | Audit log, newest last, auto-scroll, actor colour per agent | Distributor A page in an iframe (or opened on a teammate's phone from a QR of its URL) |
-
-The header holds the dev toggles: STT (Sarvam / Chrome / typed), TTS (Sarvam / English / off), Distributor A
-auto-reply, and **Reset data**. The dashboard strip shows the lost-sales count per item this week.
-
-## 10. Reset and seed
-
-- `act seed` with `STORYLINE=kirana-chennai` creates the slot DB with the storyline's own region, the POS channel,
-  key and walk-in buyer (built), the extended catalog, `lost_sale` seed rows and the distributors fixture.
-- `POST /merchant/demo/reset` (and the **Reset data** button) restores every PRD key item's inventory level to its
-  fixture value. It deletes this storyline's carts, orders' reservations, `lost_sale` (then re-seeds 5 for
-  Aashirvaad), `quote_request`, `quote`, `purchase_order` and `restock_run`, and clears demo audit events. It must
-  finish in under 5 s so it can run before each attempt.
+- `STORYLINE=kirana-inr act seed` loads the manifest and fixtures, POS channel, key and walk-in buyer (F1),
+  `lost_sale` rows (5 for Aashirvaad) and distributors.
+- `POST /merchant/demo/reset` (**Reset data**) restores inventory to fixture values and clears reservations, open POS
+  carts, `lost_sale` (then re-seeds), `quote`, `purchase_order`, `restock_run` and demo audit events. Under 5 s.
 
 ## 11. Configuration (env, server-side only)
 
-| Var                                                              | Use                                                               | Fallback when unset                        |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------ |
-| `SARVAM_API_KEY`                                                 | STT and TTS routes; LLM through the openai-compatible provider    | Chrome STT, typed input, text-only replies |
-| `MODEL_PROVIDER`, `OLLAMA_BASE_URL`, `MODEL_ID`, `MODEL_API_KEY` | Existing switches, pointed at Sarvam's OpenAI-compatible endpoint | `MODEL_PROVIDER=anthropic`                 |
-| `POS_PUBLISHABLE_KEY`                                            | Built in F1; `act seed` writes it into the slot's storefront env  | —                                          |
-| `PAYTM_MID`, `PAYTM_KEY` (optional)                              | Staging dynamic QR and callback, if Q2 is a yes                   | Simulate payment                           |
+| Var                                                                                                | Use                                        | Default                                                       |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `VOICE_STAGE`                                                                                      | `local` (Gemma, browser voice) or `sarvam` | `local`                                                       |
+| `OLLAMA_BASE_URL`, `VOICE_LLM_MODEL`, `VOICE_STT_MODEL`                                            | Stage 1                                    | `http://localhost:11434/v1`, `gemma4:latest`, `gemma4:latest` |
+| `SARVAM_API_KEY`, `SARVAM_LLM_MODEL`, `SARVAM_STT_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER` | Stage 2                                    | —                                                             |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                                             | Worker and token route                     | `ws://localhost:<slot port>`, `devkey`, `secret` (dev server) |
+| `AGENTIC_UCP_BASE_URL`, `AGENT_FIRST_PARTY_KEY`, `POS_PUBLISHABLE_KEY`                             | Existing; the worker reuses them           | —                                                             |
 
-No new knobs beyond these. The demo toggles in section 9 are client state, not env.
+## 12. Build plan
 
-## 12. Later phases: where they plug in
+See `TASKS.md` Phase F for tasks, lanes and checks.
 
-| Phase | PRD feature                                     | Plugs into                                                                                                                                   |
-| ----- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2     | Dictation mode (UC7)                            | Same bill engine; the speaker is the merchant, so lines go straight to review (`add_to_bill` with `mode: "dictation"`)                       |
-| 2     | Observation mode (UC8)                          | Transcript buffered until "bill pannu"; one LLM call extracts the agreed items (dropping "venaam" items), then `create_bill`                 |
-| 2     | Live Paytm, real distributors, evening briefing | `payment-paytm` adapter; distributor fixtures become a table; a scheduled job (`src/jobs/`) builds the briefing from forecast and lost sales |
-| 3     | Shopper agents order from the kirana (UC9)      | Existing UCP routes with the POS channel and a pickup/delivery choice; the merchant tools are exposed through `apps/mcp`                     |
-| 3     | Paytm credit at restock, multi-store, GST       | Payment adapter and PO terms; sales channel per store; out of this TRD                                                                       |
+## 13. Later phases: where they plug in
 
-## 13. Build plan
-
-Branch per task (`task/<ID>-<slug>`); build order is counter first, then restock, as in the PRD.
-
-| Task | Scope                                                                                                                  | Done when                                                             |
-| ---- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| F1   | POS channel (in progress, uncommitted on `task/F1-pos`)                                                                | Counter sale completes as walk-in with Counter pickup                 |
-| F2   | `kirana-chennai` storyline: manifest, extended catalog with PRD items and aliases, distributors fixture, schema fields | `act seed` loads it; key items show the PRD stock and price           |
-| F3   | `kirana_ops` module and merchant tool routes (section 6), line-state and forecast functions                            | UC1 and UC2 run through HTTP calls alone                              |
-| F4   | Counter page, voice routes, merchant review, QR and simulate payment                                                   | UC1–UC3 by voice end to end                                           |
-| F5   | Restock engine, Distributor A page, Distributor B simulator, mandate, approval                                         | UC4–UC6 produce the PRD totals                                        |
-| F6   | Demo screen, audit panel, reset button, fallback toggles                                                               | The PRD demo flow runs three times in a row with a reset between runs |
-| F7   | Backup video and pitch-deck screenshots                                                                                | Recorded (not a code task)                                            |
+| Phase | Feature                                                | Plugs into                                                                                                                     |
+| ----- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 2     | Hands-free Soundbox (always listening, interruptions)  | Same LiveKit worker with automatic turn detection                                                                              |
+| 2     | Dictation (UC7)                                        | Same worker and UCP cart; the merchant speaks                                                                                  |
+| 2     | Observation (UC8)                                      | Worker buffers the transcript until "bill pannu", then one LLM call builds the cart                                            |
+| 2     | Live Paytm, real distributors, evening briefing        | `paytm` adapter at `complete_checkout`; distributors table; a job in `src/jobs/`                                               |
+| 2+    | Several open bills, udhaar (credit) bills, GST invoice | Cart metadata label; a credit ledger + "credit" payment option (template extension point); a document generated from the order |
+| 3     | Shopper agents order from the kirana (UC9)             | Same UCP cart and checkout, POS channel; merchant routes through `apps/mcp`                                                    |
 
 ## 14. Verification (happy path only)
 
-| Check                | Expected                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| K-V1 Reset, then UC1 | Substitute offered at Pillsbury ₹265; Aashirvaad lost sales go 5 → 6                           |
-| K-V2 UC2             | Three oil chips (₹185 / ₹195 / ₹170); bill ₹450; after payment Gold Winner available is 12     |
-| K-V3 Restock check   | Days left: Aashirvaad 0, Gold Winner 4 (rising), sugar 8 (falling); Chakra Gold 20, not listed |
-| K-V4 UC4             | A picked for Aashirvaad at ₹2,550, 15 days credit, 1 free                                      |
-| K-V5 UC5             | Oil from B at ₹174 × 30; sugar from B at ₹2,520 × 2 on the 6-day truck; saving ₹360            |
-| K-V6 UC6             | Tea declined (20 days, over limit); "Aamaa" places two POs, ₹2,550 and ₹10,260; total ₹12,810  |
-| K-V7 Fallbacks       | Typed input, simulate payment and A auto-reply each complete the flow with Sarvam unset        |
-| K-V8 Repeat          | K-V1 to K-V6 pass three times in a row with a reset between runs                               |
+| Check              | Expected                                                                    |
+| ------------------ | --------------------------------------------------------------------------- |
+| K-V1 Reset, UC1    | Out line for Aashirvaad, substitute Pillsbury ₹265; lost sales 5 → 6        |
+| K-V2 UC2           | Oil options ₹180 / ₹195 / ₹170; QR ₹445; Pay; Gold Winner available 13 → 12 |
+| K-V3 Restock check | Aashirvaad 0, Gold Winner 4 (rising), sugar 8 (falling); tea not listed     |
+| K-V4 UC4           | A for Aashirvaad: ₹2,550, tomorrow, credit, 1 free                          |
+| K-V5 UC5           | B oil 30 × ₹174; B sugar 2 × ₹2,520 on the 6-day truck; saving ₹360         |
+| K-V6 UC6           | Tea declined; approval places two POs (₹2,550, ₹10,260), total ₹12,810      |
+| K-V7 Fallbacks     | Typed input, keys, Pay and A auto-reply complete the flow with voice off    |
+| K-V8 Repeat        | K-V1 to K-V6 three times in a row with a reset between runs                 |
 
-Only `decide` and the line-state function get unit tests, and only on the PRD cases above. Everything else is checked
-through the demo flow (`boot-and-test` skill, with `storylines/kirana-chennai/smoke.md` listing the steps).
+Only item resolution, `decide` and the negotiation get unit tests, on the PRD cases only. The rest is the demo flow
+(`boot-and-test` skill; steps in `storylines/kirana-inr/smoke.md`).
 
 ## 15. Open questions
 
-| #   | Question                                                                     | Default if not answered                                                     |
-| --- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Q1  | Can the Medusa agentic-commerce blueprint be used as the store if disclosed? | Assumed yes (K1)                                                            |
-| Q2  | Will Paytm give staging credentials for dynamic QR and callbacks?            | Simulate payment only                                                       |
-| Q3  | Does Sarvam-105B support tool calling through its OpenAI-compatible API?     | Check in F3. If not, use Anthropic for reasoning and keep Sarvam for speech |
-| Q4  | Who plays Distributor A: a teammate or the auto-reply?                       | Teammate, with the auto-reply on as backup                                  |
-| Q5  | Store and agent names for `kirana-chennai`?                                  | Placeholders in section 5.1                                                 |
-| Q6  | What must the Phase 1 submission include (prototype link, video, deck)?      | All three                                                                   |
-| Q7  | Is F1 finished as it stands (it is uncommitted), and does F2 branch from it? | F2 branches from `task/F1-pos` once F1 is committed                         |
+| #   | Question                                                    | Default                        |
+| --- | ----------------------------------------------------------- | ------------------------------ |
+| Q1  | Which Sarvam model names does the account accept (stage 2)? | Check at F8                    |
+| Q2  | Who plays Distributor A?                                    | Teammate, auto-reply as backup |
+| Q3  | What does the submission include?                           | Link, video, deck              |
+
+## Sources
+
+Community review, 2026-11-15: [Medusa POS recipe](https://docs.medusajs.com/resources/recipes/pos/index.html.md) ·
+[Agilo POS starter](https://medusajs.com/blog/agilo-starter-pos/) ·
+[@narisolutions/medusa-plugin-pos](https://medusajs.com/integrations/@narisolutionsmedusa-plugin-pos) ·
+[stock-monitoring](https://www.pkgstats.com/pkg:stock-monitoring) ·
+[PunchCommerce plugin](https://medusajs.com/integrations/@punchcommercepunchcommerce-medusa-plugin) ·
+[medusa-v2-b2b-credit](https://www.pkgstats.com/pkg:@igorppbr/medusa-v2-b2b-credit) ·
+[Gemma audio](https://ai.google.dev/gemma/docs/capabilities/audio) ·
+[LiveKit Node Sarvam plugin](https://docs.livekit.io/reference/agents-js/modules/plugins_agents_plugin_sarvam.html) ·
+[LiveKit OpenAI-compatible LLMs](https://docs.livekit.io/agents/models/llm/openai-compatible-llms/) ·
+[Sarvam SDKs](https://docs.sarvam.ai/api/getting-started/sdks) ·
+[Bulbul v4 Flash](https://www.sarvam.ai/blogs/bulbul-v4-flash/)

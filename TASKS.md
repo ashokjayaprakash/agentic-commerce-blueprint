@@ -51,6 +51,8 @@ Stop and report to the orchestrator, without working around it, when:
 | H1 | After A1, before the first boot | Copy env files from the blueprint and give the template its own database: `cp ../agentic-commerce-blueprint/apps/backend/.env apps/backend/.env`, same for `apps/storefront/.env`, then change the database name in `apps/backend/.env` `DATABASE_URL` to `act_template`, and after the first seed set `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` in `apps/storefront/.env` to the new database's publishable key (the key is per database). Agents never open these files. (Done by the orchestrator on 2026-11-15 with the user's go-ahead.) |
 | H2 | After A3 | Open the repo in Claude Code, accept the workspace trust dialog, then run `claude plugin install medusa-dev@medusa --scope project` once per clone. Project settings enable the plugin but do not install it. |
 | H3 | Gate B, V13 only | PDA flow: make sure `~/aj/poc/pda/.dev.vars` has `ANTHROPIC_API_KEY` (Gemma builds a wrong `proposeOrder` body). Watch or approve in the browser if the scripted flow stalls. |
+| H4 | Before F8 | Put `SARVAM_API_KEY` in `apps/voice/.env` (never committed). Agents never open the file. |
+| H5 | Before F4 | `brew install livekit livekit-cli` (done 2026-11-15: server 1.13.11, cli 2.19.4). |
 
 ### 0.5 Phases, lanes and effort
 
@@ -60,6 +62,7 @@ Phase B  Refactor to template     B1 solo → [B2 | B3 | B4] → B5 → B6      
 Phase C  Extensibility            [C1 | C2 | C3]                             (3 lanes)    ~1 d
 Phase D  Kirana storyline         D1 → D2                                    (serial)     ~0.75 d
 Phase E  Wrap-up                  E1                                         (serial)     ~0.25 d
+Phase F  Kirana Commerce Agent    F2 → [F3 → F6 | F4 → F5] → F7 → F8         (2 lanes)    ~3 d
 ```
 
 Total effort about **7.5 days**; about **5 days** elapsed with parallel lanes.
@@ -302,6 +305,84 @@ ledger. Final `act ledger`. Tag `v0.1` locally.
 
 ---
 
+## Phase F — Kirana Commerce Agent (hackathon)
+
+Design: [`docs/kirana-trd.md`](docs/kirana-trd.md) (section numbers below refer to it). Storyline: `kirana-inr`, own
+slot. Testing per task: `act smoke` on the slot, `act test` when backend code changed, plus the task's **Check**
+(happy path, curl or one browser pass). The full demo run (K-V1 to K-V8) is F7. Placement lines go in
+`docs/decisions.md` as each task adds a template piece.
+
+```text
+F1 done → F2 solo → [ F3 → F6  (backend lane) | F4 → F5  (voice + counter lane) ] → F7 → Gate F → F8 (Sarvam, needs H4)
+```
+
+### F2 — `kirana-inr` in Tamil · 0.25 d · solo
+
+TRD 5. Replace the manifest and fixtures: Murugan Stores, Chennai, Tanglish persona, `voice` and `restock` blocks,
+`store.upiVpa`; the 7 PRD key items with aliases, groups, sales share, avg daily sales, purchase prices and lost
+sales; ~20 Tamil fillers; `distributors.json`; one demo shopper. Add the optional schema fields (`store.upiVpa`,
+`voice`, `restock`) to `packages/core/src/storyline.ts`. `seed-storyline.ts` writes the new catalog fields to product
+and variant `metadata`. Update V19's expectation to "Murugan Stores, Soundbox agent replies in Tanglish".
+**Check:** `act seed` on a fresh slot; `/store/products` shows Gold Winner ₹180 stock 13, Aashirvaad stock 0, and the
+aliases in metadata; `act smoke` passes (query `atta`).
+
+### F3 — Merchant routes: stock, lost sales, forecast · 0.5 d · backend lane
+
+TRD 6.1–6.4. `kirana_ops` module with `lost_sale` (the other three tables come in F6); seed 5 lost sales for
+Aashirvaad from fixtures; routes `GET /merchant/stock`, `POST /merchant/lost-sales`, `GET /merchant/forecast`,
+`GET /merchant/audit`; item resolution as a pure function with fuzzy alias match; auth as TRD 6.1. Unit tests for item
+resolution on the PRD cases only.
+**Check:** `stock?q=Aashavadha atta` → `out` with substitute Pillsbury ₹265; `stock?q=sunflower oil` → `choice` with
+₹180 / ₹195 / ₹170; lost-sale post → `weekCount` 6; forecast: Aashirvaad 0, Gold Winner 4, sugar 8,
+tea 20; then a UCP POS cart + checkout + complete for Pillsbury + Gold Winner = ₹445.
+
+### F4 — Voice worker (LiveKit, TypeScript, stage 1) · 0.5 d · voice lane
+
+TRD 8. `apps/voice` workspace package on `@livekit/agents` 1.x: `GemmaSTT` adapter (clip → Ollama `input_audio` with
+`voice.sttPrompt`), LLM via `@livekit/agents-plugin-openai` with the Ollama base URL, no TTS; tools as thin `fetch`
+calls (UCP cart/checkout + `check_stock`, `log_lost_sale`, `get_forecast`; `approve_restock` stubbed until F6);
+phrase matching before the LLM; `kc.events` data messages. Storefront token route. `act run voice` starts
+`livekit-server --dev` on a slot port and the worker; `act preflight` checks `livekit-server` and the Gemma model.
+**Check:** with `lk` (livekit-cli) or a tiny script, send the text "Aashirvaad atta 5 kg irukka?" into a room → tool
+event `check_stock` → `out` and an agent reply naming Pillsbury ₹265; send a 3 s WAV of the same phrase → transcript
+contains "atta".
+
+### F5 — Soundbox counter page · 0.5 d · voice lane
+
+TRD 7. React port of `soundbox-demo (2).html` at `[countryCode]/(pos)/counter`: device, bill lines from cart +
+`kc.events`, phases and keys, QR with `qrcode`, customer phone Pay, debug tool lines, Play demo, browser voice for
+replies. `/api/counter` server route for key actions (reuses `ucp-client.ts` and the `manual` adapter). The UI
+sample's HTML stays outside the repo; copy only what the port needs.
+**Check:** one browser pass (claude-in-chrome) of TRD 7.4 by typing: out line, lost sales 6, choice, ₹445, `D` → QR
+₹445, Pay → paid, Gold Winner available 12, restock card shown.
+
+### F6 — Restock engine, distributors, admin page · 0.75 d · backend lane
+
+TRD 9. `restock_run`, `quote`, `purchase_order` tables; restock routes; `create_purchase_order` with the mandate check;
+`decide` and the B negotiation as pure functions (unit tests on the PRD numbers only); Distributor B routes;
+Distributor A storefront page `/distributor/[token]` with the 20 s auto-reply toggle; admin route "Restock" (TRD 9.6);
+`approve_restock` wired in the voice worker; `procurement` and `supplier-3p` registry entries set `active`;
+`POST /merchant/demo/reset` (TRD 10).
+**Check:** reset → restock run with auto-reply on → decisions A ₹2,550 and B ₹10,260, tea declined, total ₹12,810,
+sugar saving ₹360; approve → two POs `placed`; the admin page shows the same.
+
+### F7 — Demo run, fallbacks · 0.25 d · solo
+
+Reset button on the counter page, Play demo script, fallback toggles (typed input, voice off, A auto-reply).
+**Check:** K-V1 to K-V8 (TRD 14) by voice and by typing, three runs in a row with a reset between them.
+
+**Gate F.** `code-reviewer` on the Phase F diff against `docs/kirana-trd.md`: no bill module or bill tools, UCP reused,
+no Python, storyline stays JSON, placement lines logged.
+
+### F8 — Stage 2: Sarvam · 0.25 d · solo · needs H4
+
+TRD 8.3. `VOICE_STAGE=sarvam`: Sarvam STT (`saaras:v3`), Sarvam LLM through the OpenAI plugin, Bulbul TTS
+(`bulbul:v4-flash`, else `bulbul:v3`); pin the model names the account accepts; `{display, speech}` only if Bulbul reads
+Tanglish badly.
+**Check:** K-V1 and K-V2 by voice with Sarvam; the reply is spoken by Bulbul.
+
+---
+
 ## 5. Verification checklist
 
 All happy path. Use the active slot's ports (slot 0: backend 9000, storefront 8000). `PK` = the storefront publishable
@@ -360,3 +441,13 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | D1 | Kirana storyline | solo | done | 503aafa | kirana-inr storyline (BD) |
 | D2 | Kirana flows | solo | done | 1a5baaf | INR order via manual adapter (order_01M7ED24…, ₹98.00); 3 fixes: region, slot UCP URLs, cart currency |
 | E1 | README, v0.1 | solo | done | a587bfa | README; final kirana test; fashion smoke regression pass; tag v0.1 |
+| P1 | Kirana TRD + Phase F plan | solo | done | (this commit) | Opus; docs/kirana-trd.md |
+| F1 | POS channel | solo | done | bc320f0 | counter pickup, walk-in buyer, POS key |
+| F2 | kirana-inr in Tamil | solo | todo | | |
+| F3 | Merchant routes: stock, lost sales, forecast | BE | todo | | |
+| F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | todo | | |
+| F5 | Soundbox counter page | voice | todo | | |
+| F6 | Restock engine, distributors, admin page | BE | todo | | |
+| F7 | Demo run, fallbacks | solo | todo | | |
+| Gate F | Phase F review | solo | todo | | |
+| F8 | Stage 2: Sarvam | solo | todo | | needs H4 |
