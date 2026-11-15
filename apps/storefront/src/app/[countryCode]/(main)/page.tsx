@@ -22,7 +22,7 @@ export async function generateMetadata(props: {
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
 
   return {
-    title: "Mira · Everyday apparel",
+    title: `${STORE_NAME} · Everyday apparel`,
     description: "Everyday clothes, made to be worn a lot.",
     alternates: {
       canonical: `${origin}/${countryCode}`,

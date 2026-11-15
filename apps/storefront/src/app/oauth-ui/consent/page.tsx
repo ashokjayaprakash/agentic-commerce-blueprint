@@ -1,5 +1,6 @@
 "use client"
 
+import { useBrand } from "@modules/assistant/brand"
 import { useEffect, useState } from "react"
 
 // TRD 6.3 scope table. offline_access and openid are plumbing, not shown.
@@ -32,11 +33,12 @@ const SCOPES: Record<
 type Agent = { client_id?: string; client_name?: string }
 
 function Wordmark() {
+  const { storeName } = useBrand()
   return (
     <div className="flex items-center gap-x-2.5">
-      <span className="inline-block h-2.5 w-2.5 rounded-full bg-mira-accent" />
-      <span className="text-[26px] font-bold leading-none text-mira-ink">
-        Mira
+      <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand-accent" />
+      <span className="text-[26px] font-bold leading-none text-brand-ink">
+        {storeName}
       </span>
     </div>
   )
@@ -96,20 +98,20 @@ export default function OAuthConsent() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-white px-6 font-sans">
-      <div className="flex w-full max-w-md flex-col gap-y-6 rounded-2xl border border-mira-line bg-white p-8">
+      <div className="flex w-full max-w-md flex-col gap-y-6 rounded-2xl border border-brand-line bg-white p-8">
         <Wordmark />
         <div>
-          <h1 className="text-xl font-semibold text-mira-ink">
+          <h1 className="text-xl font-semibold text-brand-ink">
             Allow {agent.client_name ?? "this agent"}?
           </h1>
-          {origin && <p className="mt-1 text-xs text-mira-ink2">{origin}</p>}
-          <p className="mt-2 text-sm text-mira-ink2">It is asking to:</p>
+          {origin && <p className="mt-1 text-xs text-brand-ink2">{origin}</p>}
+          <p className="mt-2 text-sm text-brand-ink2">It is asking to:</p>
         </div>
         <ul className="flex flex-col gap-y-3">
           {scopes.map((scope) => (
-            <li key={scope} className="rounded-xl border border-mira-line p-3">
-              <p className="text-sm text-mira-ink">{SCOPES[scope].label}</p>
-              <p className="mt-1 text-xs text-mira-ink2">
+            <li key={scope} className="rounded-xl border border-brand-line p-3">
+              <p className="text-sm text-brand-ink">{SCOPES[scope].label}</p>
+              <p className="mt-1 text-xs text-brand-ink2">
                 {SCOPES[scope].reversible
                   ? "Can be undone."
                   : "Cannot be undone."}{" "}
@@ -120,13 +122,13 @@ export default function OAuthConsent() {
             </li>
           ))}
         </ul>
-        {error && <p className="text-xs text-mira-error">{error}</p>}
+        {error && <p className="text-xs text-brand-error">{error}</p>}
         <div className="flex gap-x-3">
           <button
             type="button"
             disabled={busy}
             onClick={() => answer(true)}
-            className="flex-1 rounded-full bg-mira-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="flex-1 rounded-full bg-brand-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             Allow
           </button>
@@ -134,12 +136,12 @@ export default function OAuthConsent() {
             type="button"
             disabled={busy}
             onClick={() => answer(false)}
-            className="flex-1 rounded-full border border-mira-line px-4 py-2 text-sm font-medium text-mira-ink disabled:opacity-50"
+            className="flex-1 rounded-full border border-brand-line px-4 py-2 text-sm font-medium text-brand-ink disabled:opacity-50"
           >
             Deny
           </button>
         </div>
-        <p className="text-center text-xs text-mira-ink2">
+        <p className="text-center text-xs text-brand-ink2">
           Demo store, test accounts only.
         </p>
       </div>

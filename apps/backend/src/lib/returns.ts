@@ -2,9 +2,10 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { formatMajor } from "./money"
 import { createAndCompleteReturnOrderWorkflow, createOrderFulfillmentWorkflow } from "@medusajs/medusa/core-flows"
+import { storyline } from "./storyline"
 
 /**
- * Returns for Mira's two agent channels (Ask Mira and the Poppy API). The store
+ * Returns for the store's two agent channels (the in-store assistant and the Poppy API). The store
  * decides what is returnable; both agents only quote and confirm. Prototype: the
  * refund is stated on the quote, not issued (no Stripe refund call).
  */
@@ -107,7 +108,7 @@ const matches = (item: ReturnItem, text: string) => {
   const words = text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length > 2 && !["the", "and", "from", "order", "mira", "item", "size"].includes(w))
+    .filter((w) => w.length > 2 && !["the", "and", "from", "order", storyline.brand.agentName.toLowerCase(), storyline.brand.storeName.toLowerCase(), "item", "size"].includes(w))
   return words.some((w) => title.includes(w.replace(/s$/, "")))
 }
 
@@ -124,7 +125,7 @@ async function reasonFor(container: MedusaContainer, text?: string) {
           ? "not_as_expected"
           : "changed_mind")
   const reason = reasons.find((r) => r.value === value)
-  if (!reason) throw invalid("Returns aren't set up yet (run seed-mira-catalog).")
+  if (!reason) throw invalid("Returns aren't set up yet (run the catalog seed).")
   return reason
 }
 
@@ -238,7 +239,7 @@ export async function placeReturn(container: MedusaContainer, quote: ReturnQuote
   const option = options.find((o) =>
     o.rules?.some((r) => r?.attribute === "is_return" && String(r.value) === "true")
   )
-  if (!option) throw invalid("Returns aren't set up yet (run seed-mira-catalog).")
+  if (!option) throw invalid("Returns aren't set up yet (run the catalog seed).")
   // Demo shortcut: nothing ships in this store, so an unfulfilled item is fulfilled first
   // (Medusa only returns fulfilled quantities).
   if (quote.unfulfilled.length) {

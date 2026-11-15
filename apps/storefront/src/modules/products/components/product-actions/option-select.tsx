@@ -31,7 +31,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
 
   return (
     <fieldset className="flex flex-col gap-y-3" disabled={disabled}>
-      <legend className="mb-1 text-sm font-semibold text-mira-ink">
+      <legend className="mb-1 text-sm font-semibold text-brand-ink">
         {title}
       </legend>
       <div
@@ -50,10 +50,10 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
                 {
                   "cursor-pointer": !unavailable,
                   "cursor-not-allowed": unavailable,
-                  "border-mira-ink bg-mira-ink text-white": v === current,
-                  "border-mira-line bg-white text-mira-ink hover:border-mira-ink":
+                  "border-brand-ink bg-brand-ink text-white": v === current,
+                  "border-brand-line bg-white text-brand-ink hover:border-brand-ink":
                     v !== current && !unavailable,
-                  "border-mira-line bg-white text-mira-ink2 line-through opacity-60":
+                  "border-brand-line bg-white text-brand-ink2 line-through opacity-60":
                     unavailable,
                 }
               )}

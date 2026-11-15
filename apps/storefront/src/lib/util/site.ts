@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { storyline } from "@lib/storyline"
 
 export const STORE_NAME = storyline.brand.storeName
+export const AGENT_NAME = storyline.brand.agentName
 
 export const DEFAULT_COUNTRY_CODE = (
   process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"

@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { PUBLIC_ORIGIN } from "../../../lib/better-auth"
+import { storyline } from "../../../lib/storyline"
 
 const operation = { $ref: "#/components/schemas/Operation" }
 const errorResponse = (description: string) => ({
@@ -15,7 +16,7 @@ export async function GET(_req: MedusaRequest, res: MedusaResponse) {
   res.json({
     openapi: "3.1.0",
     info: {
-      title: "Mira Poppy API",
+      title: `${storyline.brand.storeName} Poppy API`,
       version: "1.0.0",
       description:
         "Search the catalog, propose orders and returns. An order or a return is proposed as an operation that the user approves, then the agent confirms it at the operations endpoint.",

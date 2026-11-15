@@ -1,15 +1,17 @@
 "use client"
 
+import { useBrand } from "@modules/assistant/brand"
 import { useEffect, useState } from "react"
 
 // AS-6: Better Auth sends the browser here with the signed authorize query.
 // Sign in (or sign up), then BA answers with the URL that continues the flow.
 function Wordmark() {
+  const { storeName } = useBrand()
   return (
     <div className="flex items-center gap-x-2.5">
-      <span className="inline-block h-2.5 w-2.5 rounded-full bg-mira-accent" />
-      <span className="text-[26px] font-bold leading-none text-mira-ink">
-        Mira
+      <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand-accent" />
+      <span className="text-[26px] font-bold leading-none text-brand-ink">
+        {storeName}
       </span>
     </div>
   )
@@ -65,16 +67,16 @@ export default function OAuthSignIn() {
   }
 
   const input =
-    "w-full rounded-xl border border-mira-line bg-mira-soft px-3 py-2 text-sm text-mira-ink outline-none focus:border-mira-accent"
+    "w-full rounded-xl border border-brand-line bg-brand-soft px-3 py-2 text-sm text-brand-ink outline-none focus:border-brand-accent"
   return (
     <div className="flex min-h-screen items-center justify-center bg-white px-6 font-sans">
-      <div className="flex w-full max-w-sm flex-col gap-y-6 rounded-2xl border border-mira-line bg-white p-8">
+      <div className="flex w-full max-w-sm flex-col gap-y-6 rounded-2xl border border-brand-line bg-white p-8">
         <Wordmark />
         <div>
-          <h1 className="text-xl font-semibold text-mira-ink">
+          <h1 className="text-xl font-semibold text-brand-ink">
             {mode === "sign-in" ? "Sign in" : "Create an account"}
           </h1>
-          <p className="mt-2 text-sm text-mira-ink2">
+          <p className="mt-2 text-sm text-brand-ink2">
             {agent} wants to act on your behalf in this store.
           </p>
         </div>
@@ -106,11 +108,11 @@ export default function OAuthSignIn() {
             }
             className={input}
           />
-          {error && <p className="text-xs text-mira-error">{error}</p>}
+          {error && <p className="text-xs text-brand-error">{error}</p>}
           <button
             type="submit"
             disabled={busy}
-            className="rounded-full bg-mira-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-full bg-brand-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {mode === "sign-in" ? "Sign in" : "Sign up"}
           </button>
@@ -118,13 +120,13 @@ export default function OAuthSignIn() {
         <button
           type="button"
           onClick={() => setMode(mode === "sign-in" ? "sign-up" : "sign-in")}
-          className="text-xs text-mira-ink2 underline"
+          className="text-xs text-brand-ink2 underline"
         >
           {mode === "sign-in"
             ? "No account yet? Sign up"
             : "Have an account? Sign in"}
         </button>
-        <p className="text-center text-xs text-mira-ink2">
+        <p className="text-center text-xs text-brand-ink2">
           Demo store, test accounts only.
         </p>
       </div>

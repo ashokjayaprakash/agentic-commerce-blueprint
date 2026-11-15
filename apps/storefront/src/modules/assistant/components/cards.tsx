@@ -5,6 +5,7 @@ import type { Stripe } from "@stripe/stripe-js"
 import { loadStripe } from "@stripe/stripe-js/pure"
 import { useParams } from "next/navigation"
 import { useState } from "react"
+import { useBrand } from "../brand"
 
 import { formatMoney } from "@lib/util/money"
 
@@ -28,9 +29,9 @@ export const isRefusal = (o: unknown): o is Refusal => (o as Refusal | undefined
 export type Send = (text: string) => void
 
 const btnPrimary =
-  "rounded-full bg-mira-ink px-4 py-2 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent focus-visible:ring-offset-2 disabled:opacity-50"
+  "rounded-full bg-brand-ink px-4 py-2 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 disabled:opacity-50"
 const btnOutline =
-  "rounded-full border border-mira-line bg-white px-4 py-2 text-sm font-semibold text-mira-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent focus-visible:ring-offset-2 disabled:opacity-50"
+  "rounded-full border border-brand-line bg-white px-4 py-2 text-sm font-semibold text-brand-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 disabled:opacity-50"
 
 /** ---------- assistant text: a small markdown subset, rendered as elements (never as HTML) ---------- */
 
@@ -49,7 +50,7 @@ function Inline({ text, countryCode }: { text: string; countryCode: string }) {
       if (internal || /^https?:\/\//.test(url)) {
         const href = internal && !url.startsWith(`/${countryCode}`) && !url.startsWith("/api") ? `/${countryCode}${url}` : url
         out.push(
-          <a key={m.index} href={href} className="text-mira-accent underline" {...(internal ? {} : { target: "_blank", rel: "noreferrer" })}>
+          <a key={m.index} href={href} className="text-brand-accent underline" {...(internal ? {} : { target: "_blank", rel: "noreferrer" })}>
             {m[3]}
           </a>
         )
@@ -78,7 +79,7 @@ export function Markdown({ text }: { text: string }) {
     else blocks.push({ list: false, lines: [line] })
   }
   return (
-    <div className="space-y-2 text-sm text-mira-ink">
+    <div className="space-y-2 text-sm text-brand-ink">
       {blocks
         .filter((b) => b.lines.length)
         .map((b, i) =>
@@ -133,11 +134,11 @@ export function StepChip({ tool, running, status }: { tool: string; running: boo
   const label = tool === "purchase" && status ? (PURCHASE_LABELS[status] ?? STEP_LABELS[tool]) : STEP_LABELS[tool]
   if (!label) return null
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-mira-line bg-white px-3 py-1 text-xs text-mira-ink2">
+    <div className="inline-flex items-center gap-2 rounded-full border border-brand-line bg-white px-3 py-1 text-xs text-brand-ink2">
       {running ? (
-        <span className="h-3 w-3 animate-spin rounded-full border-2 border-mira-line border-t-mira-ink2" />
+        <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-line border-t-brand-ink2" />
       ) : (
-        <span className="h-2 w-2 rounded-full bg-mira-ok" />
+        <span className="h-2 w-2 rounded-full bg-brand-ok" />
       )}
       {label}
       {running && "…"}
@@ -189,9 +190,9 @@ function SizeChips({
           disabled={!v.inStock}
           aria-pressed={selected === v.variantId}
           onClick={() => onSelect(v.variantId)}
-          className={`rounded-full border px-2.5 py-0.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent ${
-            selected === v.variantId ? "border-mira-ink bg-mira-ink text-white" : "border-mira-line bg-white text-mira-ink"
-          } ${!v.inStock ? "cursor-not-allowed text-mira-ink2 line-through opacity-50" : ""}`}
+          className={`rounded-full border px-2.5 py-0.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
+            selected === v.variantId ? "border-brand-ink bg-brand-ink text-white" : "border-brand-line bg-white text-brand-ink"
+          } ${!v.inStock ? "cursor-not-allowed text-brand-ink2 line-through opacity-50" : ""}`}
         >
           {v.title}
         </button>
@@ -207,18 +208,18 @@ function ProductTile({ product, onSend, disabled, large }: { product: Product; o
   const inStock = product.variants.some((v) => v.inStock)
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <div className="aspect-square overflow-hidden rounded-xl bg-mira-soft">
+      <div className="aspect-square overflow-hidden rounded-xl bg-brand-soft">
         {/* eslint-disable-next-line @next/next/no-img-element -- catalog photos come from arbitrary hosts */}
         {product.image && <img src={product.image} alt={product.title} className="h-full w-full object-cover" />}
       </div>
-      <a href={productHref(product.link, countryCode)} className="font-semibold text-mira-ink hover:underline">
+      <a href={productHref(product.link, countryCode)} className="font-semibold text-brand-ink hover:underline">
         {product.title}
       </a>
       <div className="flex items-baseline justify-between">
-        <span className="font-bold text-mira-ink">{product.variants[0]?.price ?? ""}</span>
-        <span className={`text-xs ${inStock ? "text-mira-ok" : "text-mira-warn"}`}>{inStock ? "In stock" : "Sold out"}</span>
+        <span className="font-bold text-brand-ink">{product.variants[0]?.price ?? ""}</span>
+        <span className={`text-xs ${inStock ? "text-brand-ok" : "text-brand-warn"}`}>{inStock ? "In stock" : "Sold out"}</span>
       </div>
-      {large && product.description && <p className="line-clamp-3 text-mira-ink2">{product.description}</p>}
+      {large && product.description && <p className="line-clamp-3 text-brand-ink2">{product.description}</p>}
       <SizeChips variants={product.variants} selected={selected} onSelect={setSelected} />
       <button
         disabled={disabled || !chosen}
@@ -264,11 +265,11 @@ export function ProductDetail({ product, onSend, disabled }: { product: Product;
 export function RefusalCard({ refusal }: { refusal: Refusal }) {
   const { countryCode } = useParams<{ countryCode: string }>()
   return (
-    <div className="rounded-xl bg-mira-soft p-3 text-sm text-mira-ink">
-      {refusal.code && <div className="mb-1 font-mono text-xs text-mira-error">{refusal.code}</div>}
+    <div className="rounded-xl bg-brand-soft p-3 text-sm text-brand-ink">
+      {refusal.code && <div className="mb-1 font-mono text-xs text-brand-error">{refusal.code}</div>}
       <p>{refusal.message}</p>
       {refusal.buyLink && (
-        <a className="mt-1 inline-block text-mira-accent underline" href={`/${countryCode}${refusal.buyLink}`}>
+        <a className="mt-1 inline-block text-brand-accent underline" href={`/${countryCode}${refusal.buyLink}`}>
           Continue in the store
         </a>
       )}
@@ -307,23 +308,23 @@ const shippingOf = (cart: Pick<CartData, "subtotal" | "total">) => {
 
 function LineItems({ lines, lookup }: { lines: CartLine[]; lookup: VariantLookup }) {
   return (
-    <ul className="divide-y divide-mira-line">
+    <ul className="divide-y divide-brand-line">
       {lines.map((l) => {
         const info = lookup.get(l.variantId)
         const size = info?.size ?? (l.title.includes(" / ") ? l.title.split(" / ").pop() : undefined)
         return (
           <li key={l.variantId} className="flex items-center gap-3 py-2 text-sm">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-mira-soft">
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-brand-soft">
               {/* eslint-disable-next-line @next/next/no-img-element -- catalog photos come from arbitrary hosts */}
               {info?.image && <img src={info.image} alt={info.title} className="h-full w-full object-cover" />}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold text-mira-ink">{info?.title ?? l.title.split(" / ")[0]}</div>
-              <div className="text-xs text-mira-ink2">
+              <div className="truncate font-semibold text-brand-ink">{info?.title ?? l.title.split(" / ")[0]}</div>
+              <div className="text-xs text-brand-ink2">
                 {size ? `Size ${size} · ` : ""}Qty {l.quantity}
               </div>
             </div>
-            <div className="font-semibold text-mira-ink">{fmt(toMinor(l.unitPrice) * l.quantity)}</div>
+            <div className="font-semibold text-brand-ink">{fmt(toMinor(l.unitPrice) * l.quantity)}</div>
           </li>
         )
       })}
@@ -334,16 +335,16 @@ function LineItems({ lines, lookup }: { lines: CartLine[]; lookup: VariantLookup
 function Totals({ cart }: { cart: CartData }) {
   const shipping = shippingOf(cart)
   return (
-    <dl className="space-y-1 border-t border-mira-line pt-2 text-sm">
-      <div className="flex justify-between text-mira-ink2">
+    <dl className="space-y-1 border-t border-brand-line pt-2 text-sm">
+      <div className="flex justify-between text-brand-ink2">
         <dt>Subtotal</dt>
         <dd>{cart.subtotal}</dd>
       </div>
-      <div className="flex justify-between text-mira-ink2">
+      <div className="flex justify-between text-brand-ink2">
         <dt>Shipping</dt>
         <dd>{shipping ?? "At checkout"}</dd>
       </div>
-      <div className="flex justify-between font-bold text-mira-ink">
+      <div className="flex justify-between font-bold text-brand-ink">
         <dt>Total</dt>
         <dd>{cart.total}</dd>
       </div>
@@ -363,7 +364,7 @@ export function CartCard({
   disabled: boolean
 }) {
   return (
-    <div className="max-w-sm rounded-xl border border-mira-line bg-white p-3">
+    <div className="max-w-sm rounded-xl border border-brand-line bg-white p-3">
       <LineItems lines={cart.lines} lookup={lookup} />
       <Totals cart={cart} />
       <button disabled={disabled || !cart.lines.length} onClick={() => onSend("Checkout")} className={`${btnPrimary} mt-3 w-full`}>
@@ -400,7 +401,7 @@ export const isDetailsMessage = (text: string) => text.startsWith("Checkout deta
 
 const COUNTRIES = ["DK", "DE", "SE", "NO", "FI", "NL", "FR", "ES", "IT", "GB"]
 const field =
-  "w-full rounded-lg border border-mira-line bg-white px-3 py-1.5 text-sm text-mira-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent"
+  "w-full rounded-lg border border-brand-line bg-white px-3 py-1.5 text-sm text-brand-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
 
 /** Signed out (or "Change"): sign-in link plus a short details form. */
 export function CheckoutDetails({
@@ -429,14 +430,14 @@ export function CheckoutDetails({
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value })
   const countries = COUNTRIES.includes(region) ? COUNTRIES : [region, ...COUNTRIES]
   const input = (k: keyof typeof v, label: string, type = "text") => (
-    <label className="block text-xs text-mira-ink2">
+    <label className="block text-xs text-brand-ink2">
       {label}
       <input required type={type} value={v[k]} onChange={set(k)} className={`${field} mt-0.5`} />
     </label>
   )
   return (
     <form
-      className="max-w-sm space-y-2 rounded-xl border border-mira-line bg-white p-3 text-sm"
+      className="max-w-sm space-y-2 rounded-xl border border-brand-line bg-white p-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault()
         onSend(
@@ -456,7 +457,7 @@ export function CheckoutDetails({
           <a href={`/${countryCode}/account`} className={`${btnOutline} block w-full text-center`}>
             Sign in for faster checkout
           </a>
-          <p className="text-[11px] text-mira-ink2">
+          <p className="text-[11px] text-brand-ink2">
             Sign-in opens your account page; come back to the assistant afterwards.
           </p>
         </>
@@ -471,7 +472,7 @@ export function CheckoutDetails({
         {input("city", "City")}
         {input("zip", "Postal code")}
       </div>
-      <label className="block text-xs text-mira-ink2">
+      <label className="block text-xs text-brand-ink2">
         Country
         <select value={v.country} onChange={set("country")} className={`${field} mt-0.5`}>
           {countries.map((c) => (
@@ -509,26 +510,26 @@ export function ContactShipping({
     return <CheckoutDetails initial={{ email: email ?? "", name, address }} onSend={onSend} disabled={disabled} />
   }
   return (
-    <div className="max-w-sm space-y-2 rounded-xl border border-mira-line bg-white p-3 text-sm">
+    <div className="max-w-sm space-y-2 rounded-xl border border-brand-line bg-white p-3 text-sm">
       <div>
-        <div className="text-xs text-mira-ink2">Email</div>
-        <div className="font-semibold text-mira-ink">{email ?? "Not set yet"}</div>
+        <div className="text-xs text-brand-ink2">Email</div>
+        <div className="font-semibold text-brand-ink">{email ?? "Not set yet"}</div>
       </div>
       <div>
-        <div className="text-xs text-mira-ink2">Ship to</div>
+        <div className="text-xs text-brand-ink2">Ship to</div>
         {address ? (
-          <div className="font-semibold text-mira-ink">
+          <div className="font-semibold text-brand-ink">
             {address.first_name} {address.last_name}, {address.street_address}, {address.postal_code} {address.address_locality},{" "}
             {address.address_country}
           </div>
         ) : (
-          <div className="font-semibold text-mira-ink">Not set yet</div>
+          <div className="font-semibold text-brand-ink">Not set yet</div>
         )}
       </div>
       {address && (
         <div className="flex justify-between">
-          <span className="text-mira-ink2">Delivery</span>
-          <span className="font-semibold text-mira-ink">{shipping ?? "Free"}</span>
+          <span className="text-brand-ink2">Delivery</span>
+          <span className="font-semibold text-brand-ink">{shipping ?? "Free"}</span>
         </div>
       )}
       {cart.readyToPay && (
@@ -562,11 +563,12 @@ export function CartRailView({
   onSend: Send
   disabled: boolean
 }) {
+  const { agentName } = useBrand()
   const count = cart?.lines.reduce((n, l) => n + l.quantity, 0) ?? 0
   const pct = capMinor ?  Math.min(100, Math.round((spentMinor / capMinor) * 100)) : 0
   return (
-    <aside className="space-y-4 rounded-xl border border-mira-line bg-white p-4">
-      <h3 className="text-sm font-bold text-mira-ink">
+    <aside className="space-y-4 rounded-xl border border-brand-line bg-white p-4">
+      <h3 className="text-sm font-bold text-brand-ink">
         Your cart · {count} {count === 1 ? "item" : "items"}
       </h3>
       {cart && cart.lines.length ? (
@@ -575,15 +577,15 @@ export function CartRailView({
           <Totals cart={cart} />
         </>
       ) : (
-        <p className="text-sm text-mira-ink2">Your cart is empty. Ask Mira for something to wear.</p>
+        <p className="text-sm text-brand-ink2">Your cart is empty. Ask {agentName} for something to wear.</p>
       )}
       {capMinor ? (
-      <div className="rounded-xl bg-mira-soft p-3 text-xs text-mira-ink2">
-        <div className="mb-1 font-semibold text-mira-ink">Agent spending limit</div>
-        <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-mira-line">
-          <div className="h-full bg-mira-ok" style={{ width: `${pct}%` }} />
+      <div className="rounded-xl bg-brand-soft p-3 text-xs text-brand-ink2">
+        <div className="mb-1 font-semibold text-brand-ink">Agent spending limit</div>
+        <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-brand-line">
+          <div className="h-full bg-brand-ok" style={{ width: `${pct}%` }} />
         </div>
-        <div className="mb-1 text-mira-ink">
+        <div className="mb-1 text-brand-ink">
           {fmt(spentMinor)} of {fmt(capMinor)}
         </div>
         The agent can pay only after you add a card and confirm.
@@ -687,7 +689,7 @@ function PayForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Email for the order"
-          className="w-full rounded-full border border-mira-line bg-mira-soft px-4 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent"
+          className="w-full rounded-full border border-brand-line bg-brand-soft px-4 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
         />
       )}
       <PaymentElement
@@ -702,24 +704,24 @@ function PayForm({
         onReady={() => setReady(true)}
         onLoadError={(e) => setError(e.error.message ?? "The payment form couldn't load.")}
       />
-      <p className="flex items-center gap-1.5 text-xs text-mira-ink2">
+      <p className="flex items-center gap-1.5 text-xs text-brand-ink2">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <rect x="4" y="11" width="16" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
         Secured by Stripe · Test mode
       </p>
-      <p className="text-xs text-mira-ink2">
+      <p className="text-xs text-brand-ink2">
         The assistant can charge this card {limit} for purchases you confirm in this chat.
       </p>
-      <details className="text-xs text-mira-ink2">
+      <details className="text-xs text-brand-ink2">
         <summary className="cursor-pointer">Details</summary>
         Sandbox: use the Stripe test card 4242 4242 4242 4242, any future expiry and any CVC.
       </details>
       <button onClick={pay} disabled={busy || !stripe || !ready || !email.includes("@")} className={`${btnPrimary} w-full`}>
         {busy ? "Paying…" : `Pay ${cap}`}
       </button>
-      {error && <p className="text-sm text-mira-error">{error}</p>}
+      {error && <p className="text-sm text-brand-error">{error}</p>}
     </div>
   )
 }
@@ -742,10 +744,10 @@ export function PaymentCard({
   onOutcome: (outcome: PayOutcome) => void
 }) {
   return (
-    <div className="max-w-sm rounded-xl border border-mira-line bg-white p-4">
+    <div className="max-w-sm rounded-xl border border-brand-line bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-mira-ink">Pay {fmtMajor(total, currency)}</h3>
-        <span className="rounded-full bg-mira-accentSoft px-2 py-0.5 text-xs font-semibold text-mira-accent">Test mode</span>
+        <h3 className="text-sm font-bold text-brand-ink">Pay {fmtMajor(total, currency)}</h3>
+        <span className="rounded-full bg-brand-accentSoft px-2 py-0.5 text-xs font-semibold text-brand-accent">Test mode</span>
       </div>
       {stripeKey ? (
         <Elements
@@ -756,7 +758,7 @@ export function PaymentCard({
           <PayForm total={total} capMinor={capMinor} knownEmail={knownEmail} country={country} postalCode={postalCode} onOutcome={onOutcome} />
         </Elements>
       ) : (
-        <p className="text-sm text-mira-error">Payments aren&apos;t configured for this demo.</p>
+        <p className="text-sm text-brand-error">Payments aren&apos;t configured for this demo.</p>
       )}
     </div>
   )
@@ -764,8 +766,8 @@ export function PaymentCard({
 
 export function PaidRow({ total }: { total: string }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-mira-line bg-white px-3 py-1 text-xs text-mira-ink2">
-      <span className="h-2 w-2 rounded-full bg-mira-ok" />
+    <div className="inline-flex items-center gap-2 rounded-full border border-brand-line bg-white px-3 py-1 text-xs text-brand-ink2">
+      <span className="h-2 w-2 rounded-full bg-brand-ok" />
       Paid {total}
     </div>
   )
@@ -795,31 +797,31 @@ export function OrderConfirmed({
   const itemsMinor = lines.reduce((n, l) => n + toMinor(l.unitPrice) * l.quantity, 0)
   const shippingMinor = toMinor(purchase.total) - itemsMinor
   return (
-    <div className="max-w-sm space-y-3 rounded-xl border border-mira-line bg-white p-4 text-sm">
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4 text-sm">
       <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-mira-ok text-white" aria-hidden>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-ok text-white" aria-hidden>
           ✓
         </span>
         <div>
-          <div className="font-bold text-mira-ink">Order placed</div>
-          <div className="text-xs text-mira-ink2">
+          <div className="font-bold text-brand-ink">Order placed</div>
+          <div className="text-xs text-brand-ink2">
             Order {orderNumber(purchase.displayId, purchase.orderId)}
           </div>
-          <div className="text-xs text-mira-ink2">{card ? `Paid with ${card} via Stripe` : "Paid via Stripe (test mode)"}</div>
+          <div className="text-xs text-brand-ink2">{card ? `Paid with ${card} via Stripe` : "Paid via Stripe (test mode)"}</div>
           {purchase.stripePaymentId && (
-            <div className="font-mono text-xs text-mira-ink2">Stripe payment pi_…{purchase.stripePaymentId.slice(-6)}</div>
+            <div className="font-mono text-xs text-brand-ink2">Stripe payment pi_…{purchase.stripePaymentId.slice(-6)}</div>
           )}
         </div>
       </div>
       {lines.length > 0 && <LineItems lines={lines} lookup={lookup} />}
-      <dl className="space-y-1 border-t border-mira-line pt-2">
+      <dl className="space-y-1 border-t border-brand-line pt-2">
         {lines.length > 0 && shippingMinor > 0 && (
-          <div className="flex justify-between text-mira-ink2">
+          <div className="flex justify-between text-brand-ink2">
             <dt>Shipping</dt>
             <dd>{fmt(shippingMinor)}</dd>
           </div>
         )}
-        <div className="flex justify-between font-bold text-mira-ink">
+        <div className="flex justify-between font-bold text-brand-ink">
           <dt>Total paid</dt>
           <dd>{purchase.total}</dd>
         </div>
@@ -863,21 +865,21 @@ export function OrderStatus({ order, onSend, disabled }: { order: OrderData; onS
   const step = stepOf(order.fulfillment)
   const status = (order.fulfillment ?? order.status ?? "placed").replace(/_/g, " ")
   return (
-    <div className="max-w-sm space-y-3 rounded-xl border border-mira-line bg-white p-4 text-sm">
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4 text-sm">
       <div className="flex items-center justify-between">
-        <div className="font-bold text-mira-ink">Order {orderNumber(order.displayId, order.orderId)}</div>
-        <span className="rounded-full bg-mira-soft px-2.5 py-0.5 text-xs font-semibold capitalize text-mira-ink">{status}</span>
+        <div className="font-bold text-brand-ink">Order {orderNumber(order.displayId, order.orderId)}</div>
+        <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold capitalize text-brand-ink">{status}</span>
       </div>
       <ol className="flex gap-1">
         {STEPS.map((label, i) => (
           <li key={label} className="flex-1 text-center text-xs">
-            <div className={`mb-1 h-1.5 rounded-full ${i < step ? "bg-mira-ok" : "bg-mira-line"}`} />
-            <span className={i < step ? "font-semibold text-mira-ink" : "text-mira-ink2"}>{label}</span>
+            <div className={`mb-1 h-1.5 rounded-full ${i < step ? "bg-brand-ok" : "bg-brand-line"}`} />
+            <span className={i < step ? "font-semibold text-brand-ink" : "text-brand-ink2"}>{label}</span>
           </li>
         ))}
       </ol>
       {order.lines && order.lines.length > 0 && (
-        <ul className="text-xs text-mira-ink2">
+        <ul className="text-xs text-brand-ink2">
           {order.lines.map((l) => (
             <li key={l.title}>
               {l.quantity} × {l.title}
@@ -924,13 +926,13 @@ function ReturnLine({ item }: { item: ReturnItem }) {
   return (
     <div className="flex items-center gap-3">
       {item.thumbnail ? (
-        <img src={item.thumbnail} alt="" className="h-12 w-12 rounded-lg bg-mira-soft object-cover" />
+        <img src={item.thumbnail} alt="" className="h-12 w-12 rounded-lg bg-brand-soft object-cover" />
       ) : (
-        <div className="h-12 w-12 rounded-lg bg-mira-soft" />
+        <div className="h-12 w-12 rounded-lg bg-brand-soft" />
       )}
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold text-mira-ink">{item.title}</div>
-        <div className="text-xs text-mira-ink2">
+        <div className="truncate font-semibold text-brand-ink">{item.title}</div>
+        <div className="text-xs text-brand-ink2">
           {item.variant && `Size ${item.variant} · `}
           {item.quantity} × {fmtMajor(item.unit_price)}
         </div>
@@ -942,8 +944,8 @@ function ReturnLine({ item }: { item: ReturnItem }) {
 /** The order's returnable items when the shopper didn't name one. */
 export function ReturnChoice({ choice, onSend, disabled }: { choice: ReturnChoiceData; onSend: Send; disabled: boolean }) {
   return (
-    <div className="max-w-sm space-y-3 rounded-xl border border-mira-line bg-white p-4 text-sm">
-      <div className="font-bold text-mira-ink">Which item from order #{choice.display_id}?</div>
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4 text-sm">
+      <div className="font-bold text-brand-ink">Which item from order #{choice.display_id}?</div>
       {choice.returnable.map((item) => (
         <div key={item.id} className="flex items-center gap-2">
           <div className="flex-1">
@@ -967,16 +969,16 @@ export function ReturnQuote({ quote, onSend, disabled }: { quote: ReturnQuoteDat
   const item = quote.items[0]
   const ask = (reason: string) => `Change the reason to ${reason} for the ${item.title} from order #${quote.display_id}`
   return (
-    <div className="max-w-sm space-y-3 rounded-xl border border-mira-line bg-white p-4 text-sm">
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4 text-sm">
       <div className="flex items-center justify-between">
-        <div className="font-bold text-mira-ink">Return from order #{quote.display_id}</div>
-        <span className="rounded-full bg-mira-soft px-2.5 py-0.5 text-xs font-semibold text-mira-ink">Free returns</span>
+        <div className="font-bold text-brand-ink">Return from order #{quote.display_id}</div>
+        <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-ink">Free returns</span>
       </div>
       {quote.items.map((i) => (
         <ReturnLine key={i.id} item={i} />
       ))}
       <div>
-        <div className="mb-1.5 text-xs text-mira-ink2">Reason</div>
+        <div className="mb-1.5 text-xs text-brand-ink2">Reason</div>
         <div className="flex flex-wrap gap-1.5">
           {REASONS.map((r) => (
             <button
@@ -985,8 +987,8 @@ export function ReturnQuote({ quote, onSend, disabled }: { quote: ReturnQuoteDat
               onClick={() => onSend(ask(r))}
               className={`rounded-full border px-3 py-1 text-xs ${
                 r === quote.reason.label
-                  ? "border-mira-ink bg-mira-ink text-white"
-                  : "border-mira-line bg-white text-mira-ink hover:border-mira-ink"
+                  ? "border-brand-ink bg-brand-ink text-white"
+                  : "border-brand-line bg-white text-brand-ink hover:border-brand-ink"
               }`}
             >
               {r}
@@ -994,16 +996,16 @@ export function ReturnQuote({ quote, onSend, disabled }: { quote: ReturnQuoteDat
           ))}
         </div>
       </div>
-      <dl className="space-y-1 border-t border-mira-line pt-2 text-mira-ink2">
+      <dl className="space-y-1 border-t border-brand-line pt-2 text-brand-ink2">
         <div className="flex justify-between">
           <dt>Return method</dt>
-          <dd className="text-right text-mira-ink">Free label</dd>
+          <dd className="text-right text-brand-ink">Free label</dd>
         </div>
         <div className="flex justify-between">
           <dt>Return by</dt>
-          <dd className="text-mira-ink">{quote.return_by}</dd>
+          <dd className="text-brand-ink">{quote.return_by}</dd>
         </div>
-        <div className="flex justify-between font-bold text-mira-ink">
+        <div className="flex justify-between font-bold text-brand-ink">
           <dt>Refund</dt>
           <dd>{fmtMajor(quote.refund.amount, quote.refund.currency)}</dd>
         </div>
@@ -1024,14 +1026,14 @@ export function ReturnQuote({ quote, onSend, disabled }: { quote: ReturnQuoteDat
 export function ReturnConfirmed({ result }: { result: ReturnResult & { return: { return_id: string; display_id?: number } } }) {
   const quote = result.quote as ReturnQuoteData
   return (
-    <div className="max-w-sm space-y-3 rounded-xl border border-mira-line bg-white p-4 text-sm">
+    <div className="max-w-sm space-y-3 rounded-xl border border-brand-line bg-white p-4 text-sm">
       <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-mira-ok text-white" aria-hidden>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-ok text-white" aria-hidden>
           ✓
         </span>
         <div>
-          <div className="font-bold text-mira-ink">Return {returnNumber(result.return)} requested</div>
-          <div className="text-xs text-mira-ink2">
+          <div className="font-bold text-brand-ink">Return {returnNumber(result.return)} requested</div>
+          <div className="text-xs text-brand-ink2">
             Order #{quote.display_id} · {quote.reason.label}
           </div>
         </div>
@@ -1039,22 +1041,22 @@ export function ReturnConfirmed({ result }: { result: ReturnResult & { return: {
       {quote.items.map((i) => (
         <ReturnLine key={i.id} item={i} />
       ))}
-      <div className="flex items-center gap-3 rounded-lg border border-dashed border-mira-line p-3">
+      <div className="flex items-center gap-3 rounded-lg border border-dashed border-brand-line p-3">
         <div className="grid h-12 w-12 grid-cols-4 gap-0.5" aria-hidden>
           {Array.from({ length: 16 }, (_, k) => (
-            <span key={k} className={(k * 7) % 3 ? "bg-mira-ink" : "bg-white"} />
+            <span key={k} className={(k * 7) % 3 ? "bg-brand-ink" : "bg-white"} />
           ))}
         </div>
-        <div className="text-xs text-mira-ink2">
-          <div className="font-semibold text-mira-ink">Free return label</div>
+        <div className="text-xs text-brand-ink2">
+          <div className="font-semibold text-brand-ink">Free return label</div>
           Show this code at any parcel shop by {quote.return_by}.
         </div>
       </div>
-      <div className="flex justify-between border-t border-mira-line pt-2 font-bold text-mira-ink">
+      <div className="flex justify-between border-t border-brand-line pt-2 font-bold text-brand-ink">
         <span>Refund on arrival</span>
         <span>{fmtMajor(quote.refund.amount, quote.refund.currency)}</span>
       </div>
-      <div className="text-xs text-mira-ink2">Back to your original payment (Stripe, test mode).</div>
+      <div className="text-xs text-brand-ink2">Back to your original payment (Stripe, test mode).</div>
     </div>
   )
 }
