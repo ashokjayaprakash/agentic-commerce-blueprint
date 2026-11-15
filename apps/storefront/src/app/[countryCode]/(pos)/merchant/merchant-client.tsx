@@ -35,14 +35,14 @@ type Run = {
   run_id: string
   status: string
   summary_text: string | null
-  summary_speech: string | null
   result: {
     decisions: Decision[]
     upsell: { title: string; total: number; accepted: boolean; reason: string } | null
     totals: { total: number; saving: number }
   } | null
   quotes: Quote[]
-  purchase_orders: { id: string; distributor_id: string; total: number; delivery_date: string; status: string }[]
+  purchase_orders: { id: string; distributor_id: string; total: number; delivery_date: string; status: string; reject_reason?: string | null }[]
+  alternatives?: { for_po_id: string; distributor_id: string; distributor_name: string; lines: { sku?: string; title?: string; qty: number; unit_price?: number }[]; total: number }[]
   distributors?: { id: string; name: string; kind: string; console_url?: string; status: string }[]
   thread?: { distributor_id: string; from: "merchant" | "distributor"; text: string; at: string }[]
 }
@@ -66,7 +66,6 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
   const rs = (n: number) => money.format(n)
 
   const [mobile, setMobile] = useState(false)
-  const [voice, setVoice] = useState(true)
   const [debug, setDebug] = useState(false)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [run, setRun] = useState<Run | null>(null)
@@ -80,9 +79,8 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
   const nextId = useRef(1)
   const since = useRef<string | null>(null)
   const spoken = useRef<string | null>(null)
-  const voiceRef = useRef(voice)
+  const told = useRef(new Set<string>())
   const ct = useRef<HTMLDivElement>(null)
-  voiceRef.current = voice
 
   const add = useCallback((kind: Chat["kind"], text?: string, ok?: boolean) => {
     setChat((c) => [...c, { id: nextId.current++, kind, text, ok }])
@@ -91,14 +89,6 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
   useEffect(() => {
     ct.current?.scrollTo({ top: 1e6 })
   }, [chat, working, run])
-
-  const speak = useCallback((text: string) => {
-    if (!voiceRef.current || typeof speechSynthesis === "undefined") return
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = locale
-    speechSynthesis.speak(u)
-  }, [locale])
 
   const loadSummary = useCallback(async () => {
     const s = await get<Summary>("action=summary")
@@ -114,7 +104,6 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mobile") === "1"
     setMobile(m)
-    if (m) setVoice(false)
     void (async () => {
       try {
         const s = await loadSummary()
@@ -126,7 +115,7 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
           `${rs(s.sales_today)} from ${s.bills_today} bills today. ${s.missed_asks} missed asks in the last ${s.period_days} days. ` +
             (s.restock_items.length ? `Running low (${s.reorder_days} days or less): ${skus}.` : "Nothing is running low.")
         )
-        if (latest && latest.status === "awaiting_approval") {
+        if (latest && latest.status !== "placed" && latest.status !== "cancelled") {
           setRun(latest)
           add("run")
           setPanel(true)
@@ -140,7 +129,8 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
 
   // Poll the run while it works.
   useEffect(() => {
-    if (!run || TERMINAL.includes(run.status)) return
+    const pending = run?.purchase_orders.some((p) => p.status === "awaiting_distributor")
+    if (!run || run.status === "cancelled" || (run.status === "placed" && !pending)) return
     const t = setInterval(() => {
       get<Run>(`action=run&run_id=${run.run_id}`).then(setRun).catch((e) => ag(String(e)))
     }, 1000)
@@ -156,13 +146,21 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
     setWorking(null)
     if (run.status === "awaiting_approval") {
       if (run.summary_text) ag(run.summary_text)
-      if (run.summary_speech) speak(run.summary_speech)
     } else if (run.status === "placed") {
       ag(`Done. ${run.purchase_orders.length} orders placed.`)
       void loadSummary()
       poke("cApprove")
     }
-  }, [run, ag, speak, loadSummary])
+  }, [run, ag, loadSummary])
+
+  // Tell the owner once when a distributor rejects an order.
+  useEffect(() => {
+    for (const p of run?.purchase_orders ?? []) {
+      if (p.status !== "rejected" || told.current.has(p.id)) continue
+      told.current.add(p.id)
+      ag(`${run?.distributors?.find((d) => d.id === p.distributor_id)?.name ?? p.distributor_id} rejected the order${p.reject_reason ? `: ${p.reject_reason}` : "."}`)
+    }
+  }, [run, ag])
 
   // Live counter events and the brief numbers.
   useEffect(() => {
@@ -217,15 +215,28 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
     }
   }
 
-  const send = (e: React.FormEvent) => {
+  const send = async (e: React.FormEvent) => {
     e.preventDefault()
     const t = input.trim()
-    if (!t) return
+    if (!t || working) return
     setInput("")
     add("me", t)
-    if (/restock|check/i.test(t)) void start()
-    else if (/approve/i.test(t)) ag(run?.status === "awaiting_approval" ? "Use Approve on the card above." : "Nothing is waiting for approval.")
-    else ag('I understand "restock" and "approve" only.')
+    const history = [...chat.filter((c) => c.kind === "ag" || c.kind === "me"), { kind: "me" as const, text: t }]
+      .map((c) => ({ role: c.kind === "me" ? "user" : "assistant", content: c.text ?? "" }))
+    setWorking("Thinking")
+    try {
+      const out = await post<{ reply: string; run_id?: string }>({ action: "chat", messages: history, run_id: run?.run_id })
+      if (out.reply) ag(out.reply)
+      if (out.run_id) {
+        setRun(await get<Run>(`action=run&run_id=${out.run_id}`))
+        add("run")
+        setPanel(true)
+      }
+    } catch (err) {
+      ag(`The assistant could not answer: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setWorking(null)
+    }
   }
 
   // Negotiation panel data.
@@ -275,7 +286,6 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
         <div className="hctl">
           <a className="nav" href="counter">Counter</a>
           <a className="nav" href="?mobile=1">Mobile</a>
-          <button className="switch" role="switch" aria-checked={voice} onClick={() => setVoice(!voice)}><span className="track" aria-hidden="true" />Voice</button>
           <button className="switch" role="switch" aria-checked={debug} onClick={() => setDebug(!debug)}><span className="track" aria-hidden="true" />Debug</button>
         </div>
       </header>
@@ -326,10 +336,13 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
                       </div>
                     )}
                     {run.purchase_orders.map((p) => (
-                      <div className="row" key={p.id}><div><b>{names.get(p.distributor_id) ?? p.distributor_id}</b><small>delivery {new Date(p.delivery_date).toLocaleDateString(locale)}</small></div><span className={`pill ${p.status === "placed" ? "p-ok" : "p-idle"}`}>{p.status}</span><span className="amt">{rs(p.total)}</span></div>
+                      <div className="row" key={p.id}><div><b>{names.get(p.distributor_id) ?? p.distributor_id}</b><small>{p.status === "rejected" && p.reject_reason ? `rejected: ${p.reject_reason}` : `delivery ${new Date(p.delivery_date).toLocaleDateString(locale)}`}</small></div><span className={`pill ${p.status === "placed" ? "p-ok" : p.status === "rejected" ? "p-bad" : "p-idle"}`}>{p.status === "awaiting_distributor" ? "awaiting distributor" : p.status}</span><span className="amt">{rs(p.total)}</span></div>
+                    ))}
+                    {(run.alternatives ?? []).map((a) => (
+                      <div className="row" key={a.for_po_id}><div><b>Instead: {a.distributor_name}</b><small>{a.lines.map((l) => `${l.title ?? l.sku} × ${l.qty}`).join(", ")}</small></div><span className="amt">{rs(a.total)}</span></div>
                     ))}
                     <div className="btns">
-                      {run.status === "awaiting_approval" && <button className="btn go" onClick={() => setModal(true)}>Approve</button>}
+                      {run.status === "awaiting_approval" && <button className="btn go" onClick={() => setModal(true)}>{run.alternatives?.length ? "Approve alternatives" : "Approve"}</button>}
                       <button className="btn" onClick={() => setPanel(!panel)}>Negotiation</button>
                     </div>
                   </div>
@@ -399,7 +412,7 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
 
       <div className={`modal${modal ? " show" : ""}`} role="dialog" aria-modal="true">
         <div className="mbox">
-          <h3>Place {orders} orders for {rs(total)}?</h3>
+          <h3>{run?.alternatives?.length ? `Place ${run.alternatives.length} alternative orders for ${rs(run.alternatives.reduce((n, a) => n + a.total, 0))}?` : `Place ${orders} orders for ${rs(total)}?`}</h3>
           {mobile ? (
             <>
               <button className="fp" aria-label="Fingerprint" onClick={approve}>
