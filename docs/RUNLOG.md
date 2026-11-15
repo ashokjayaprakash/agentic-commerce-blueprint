@@ -498,3 +498,17 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   stored in the run's `decisions` JSON (no new columns); order watcher is in-process (lost on backend restart).
 - Open: merchant console (G9 lane) does not yet show the reject reason, alternatives card or `awaiting_distributor`;
   the distributor chat was not clicked in a browser; the merchant model can word replies as commitments.
+## G9 — Merchant chat with tools, no voice (2026-11-15)
+
+- Added `POST /merchant/chat` (`apps/backend/src/api/merchant/chat/route.ts`) and `apps/backend/src/lib/merchant-chat.ts`:
+  Sarvam (OpenAI-compatible) tool loop with tools stock, forecast, missed_asks, start_restock, run_status (decisions,
+  POs, alternatives, thread), message_distributor (`sendFollowUp` imported guardedly; replies "not available" until G8
+  lands). Never approves; points to the card. Chat instructions added to `storylines/kirana-inr/fixtures/merchant-agent.json`
+  (`chat`). Model failure -> 502, console shows the error, no canned answers.
+- Storefront: `api/merchant/route.ts` action `chat`; `merchant-client.tsx` chat-only (voice switch, speechSynthesis
+  removed), chat sent to the model, run card shows `awaiting_distributor` / `rejected` + reason, alternatives rows with
+  the existing Approve action, rejection notice in chat; polls while a PO awaits the distributor. Fields tolerated absent.
+- Checks (slot 2, kirana-inr, via storefront `/api/merchant`): "what is running low?", "run a restock check" (run
+  started), "why Sri Balaji for atta?" got real tool-based answers; messaging degraded cleanly. `act check` at baseline,
+  `act test` 27 passed.
+- Open: alternatives/reject UI untested until G8 lands; run was still `collecting` (Sri Balaji quote approval) at test time.

@@ -4,7 +4,7 @@ import { UcpError, ucpGet, ucpPost } from "@lib/ai/ucp-client"
 
 /**
  * Backend calls of the merchant console (TRD 16.4). Same pattern as /api/counter: the agent key and POS key stay in
- * this process. GET ?action=summary | run&run_id= | latest | audit&since= ; POST {action: "restock" | "approve"}.
+ * this process. GET ?action=summary | run&run_id= | latest | audit&since= ; POST {action: "restock" | "approve" | "chat"}.
  */
 const fail = (error: unknown) =>
   NextResponse.json(
@@ -46,11 +46,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { action?: string; run_id?: string }
+  const body = (await req.json().catch(() => ({}))) as { action?: string; run_id?: string; messages?: unknown[] }
   try {
     switch (body.action) {
       case "restock":
         return NextResponse.json((await ucpPost("/merchant/restock", {})).data)
+      case "chat":
+        return NextResponse.json((await ucpPost("/merchant/chat", { messages: body.messages, run_id: body.run_id })).data)
       case "approve":
         return NextResponse.json(
           clean((await ucpPost(`/merchant/restock/${encodeURIComponent(body.run_id ?? "")}/approve`, {})).data)

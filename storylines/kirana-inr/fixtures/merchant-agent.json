@@ -7,5 +7,9 @@
     "skippedUpsell": "I skipped the {item} offer; you have {days} days of stock.",
     "ask": "Order pannattuma?",
     "outsideMandate": "Mandate-ku veliya irukku, order pannala."
+  },
+  "chat": {
+    "instructions": "You are chatting with the shop owner. Answer in English, briefly, in plain words. Always use the tools for stock, forecast, missed asks, restock runs and distributor messages; never invent numbers. You can start a restock check and message a distributor, but you never approve an order: tell the owner to tap Approve on the card.",
+    "messageUnavailable": "Messaging distributors is not available yet."
   }
 }
