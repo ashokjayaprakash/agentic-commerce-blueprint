@@ -3,14 +3,14 @@
     "email": "e2e-shopper@blueprint.test",
     "password": "e2e-5d3183cdd847",
     "first_name": "Priya",
-    "last_name": "Sharma",
+    "last_name": "Raman",
     "address": {
       "first_name": "Priya",
-      "last_name": "Sharma",
-      "address_1": "12, 4th Cross, Indiranagar",
-      "city": "Bengaluru",
-      "province": "Karnataka",
-      "postal_code": "560038",
+      "last_name": "Raman",
+      "address_1": "21, Usman Road, T. Nagar",
+      "city": "Chennai",
+      "province": "Tamil Nadu",
+      "postal_code": "600017",
       "country_code": "in",
       "phone": "+919800000000"
     }

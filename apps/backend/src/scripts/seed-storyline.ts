@@ -38,8 +38,28 @@ type CatalogFixture = {
     description: string
     category?: string
     option: string
-    variants: { title: string; sku: string; price: number; stock: number }[]
+    aliases?: string[]
+    group?: string
+    variants: {
+      title: string
+      sku: string
+      price: number
+      stock: number
+      salesShare?: number
+      avgDailySales?: number
+      reorderQty?: number
+      purchaseUnit?: string
+      purchaseUnitQty?: number
+      purchasePrices?: number[]
+      lostSalesThisWeek?: number
+    }[]
   }[]
+}
+
+// Optional fixture fields go to metadata, only when present (fashion has none).
+const definedOnly = (o: Record<string, unknown>): Record<string, unknown> | undefined => {
+  const entries = Object.entries(o).filter(([, v]) => v !== undefined)
+  return entries.length ? Object.fromEntries(entries) : undefined
 }
 type CustomerFixture = {
   email: string
@@ -208,6 +228,7 @@ export default async function seedStoryline({ container }: ExecArgs) {
           description: p.description,
           status: ProductStatus.PUBLISHED,
           shipping_profile_id: profile.id,
+          metadata: definedOnly({ aliases: p.aliases, group: p.group }),
           category_ids: p.category ? [existingCats.find((c) => c.name === p.category)!.id] : [],
           options: [{ title: p.option, values: p.variants.map((v) => v.title) }],
           variants: p.variants.map((v) => ({
@@ -215,6 +236,15 @@ export default async function seedStoryline({ container }: ExecArgs) {
             sku: v.sku,
             options: { [p.option]: v.title },
             prices: [{ amount: v.price, currency_code: currency }],
+            metadata: definedOnly({
+              salesShare: v.salesShare,
+              avgDailySales: v.avgDailySales,
+              reorderQty: v.reorderQty,
+              purchaseUnit: v.purchaseUnit,
+              purchaseUnitQty: v.purchaseUnitQty,
+              purchasePrices: v.purchasePrices,
+              lostSalesThisWeek: v.lostSalesThisWeek,
+            }),
           })),
           sales_channels: [{ id: channelId }],
         })),

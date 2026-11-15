@@ -32,6 +32,28 @@ export const storylineSchema = z.object({
         city: z.string().min(1),
         postalCode: z.string().min(1),
       }),
+      upiVpa: z.string().min(1).optional(),
+    })
+    .optional(),
+  // Voice agent settings (kirana counter): language, STT prompt and the words that mean yes / bill / remove.
+  voice: z
+    .object({
+      language: z.string().min(2),
+      sttPrompt: z.string().min(1),
+      yesWords: z.array(z.string()),
+      billWords: z.array(z.string()),
+      removeWords: z.array(z.string()),
+    })
+    .optional(),
+  // Restock agent settings: reorder horizon and the purchase mandate.
+  restock: z
+    .object({
+      reorderDays: z.number().positive(),
+      mandate: z.object({
+        weeklyLimit: z.number().positive(),
+        approvalAbove: z.number().nonnegative(),
+        distributors: z.array(z.string()),
+      }),
     })
     .optional(),
   fixtures: z.string().min(1),

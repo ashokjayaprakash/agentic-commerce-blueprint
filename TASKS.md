@@ -409,7 +409,7 @@ key read into a shell variable, never printed.
 | V17 | `act check` | backend 0 lint errors; storefront at or below 16 lint errors; storefront tsc clean; backend tsc at or below the 4 pre-existing errors (`stripe-agentic-ucp.e2e.spec.ts` 196/335/336, `seed-demo-customer.ts` 36) |
 | V18a | `grep -rI "Mira" apps/ packages/ --exclude-dir=node_modules` | no hits |
 | V18b | `grep -rIE "€|\"eur\"|'eur'" apps/*/src packages --exclude-dir=node_modules`, excluding tests and `initial-data-seed.ts` | no hits |
-| V19 | `STORYLINE=kirana-inr`: storefront and agent | ₹ prices with `en-IN` format, kirana catalog, agent "Munna" replies in Hinglish |
+| V19 | `STORYLINE=kirana-inr`: storefront and agent | Murugan Stores, ₹ prices with `en-IN` format, Tamil kirana catalog, Soundbox agent replies in Tanglish |
 | V20a | Two checkouts (main + worktree) `act run all` at the same time | different ports and databases, both pass `act smoke` |
 | V20b | `act ledger` | `docs/LEDGER.md` lists each task branch with elapsed time, active time, tokens by type and model, estimated cost; totals match the sum of rows |
 
