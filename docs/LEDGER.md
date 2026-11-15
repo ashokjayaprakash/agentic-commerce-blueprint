@@ -1,6 +1,6 @@
 # Factory ledger
 
-Generated at 2026-11-15T00:36:13.204Z (since 2026-11-15) by `scripts/act-ledger`.
+Generated at 2026-11-15T00:37:20.958Z (since 2026-11-15) by `scripts/act-ledger`.
 
 > Costs are estimates from `.factory/prices.json` at API list prices, not a bill. Authoritative usage is in the Anthropic Console / plan usage page. Unknown models show "n/a". Prompt-size price tiers are ignored.
 
@@ -29,55 +29,55 @@ First 2026-11-15T00:28:01.846Z, last 2026-11-15T00:34:03.092Z.
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | claude-haiku-5-5 | 8 | 16 | 11.4k | 490.0k | 103.9k | 1.3 | $0.02 |
-| claude-sonnet-5-5 | 4 | 8 | 3.9k | 151.3k | 28.3k | 0.4 | $0.13 |
-| **Subtotal** | 12 | 24 | 15.3k | 641.3k | 132.3k | 1.7 | $0.15 |
+| claude-sonnet-5-5 | 7 | 14 | 5.9k | 304.1k | 33.0k | 1.3 | $0.17 |
+| **Subtotal** | 15 | 30 | 17.3k | 794.1k | 136.9k | 2.6 | $0.20 |
 
-First 2026-11-15T00:19:55.317Z, last 2026-11-15T00:35:44.993Z.
+First 2026-11-15T00:19:55.317Z, last 2026-11-15T00:36:39.664Z.
 
 ### A4
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-sonnet-5-5 | 8 | 16 | 4.7k | 403.9k | 50.1k | 0.6 | $0.21 |
-| **Subtotal** | 8 | 16 | 4.7k | 403.9k | 50.1k | 0.6 | $0.21 |
+| claude-sonnet-5-5 | 11 | 22 | 11.2k | 620.6k | 56.5k | 1.3 | $0.32 |
+| **Subtotal** | 11 | 22 | 11.2k | 620.6k | 56.5k | 1.3 | $0.32 |
 
-First 2026-11-15T00:35:22.001Z, last 2026-11-15T00:35:58.157Z.
+First 2026-11-15T00:35:22.001Z, last 2026-11-15T00:36:39.361Z.
 
 ### A5
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-sonnet-5-5 | 5 | 10 | 7.6k | 207.0k | 35.4k | 0.8 | $0.19 |
-| **Subtotal** | 5 | 10 | 7.6k | 207.0k | 35.4k | 0.8 | $0.19 |
+| claude-sonnet-5-5 | 6 | 12 | 8.6k | 262.6k | 36.7k | 1.0 | $0.20 |
+| **Subtotal** | 6 | 12 | 8.6k | 262.6k | 36.7k | 1.0 | $0.20 |
 
-First 2026-11-15T00:35:22.157Z, last 2026-11-15T00:36:07.764Z.
+First 2026-11-15T00:35:22.157Z, last 2026-11-15T00:36:19.788Z.
 
 ### ORCH
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-opus-5-5 | 35 | 80 | 49.9k | 6.22M | 129.2k | 17.2 | $3.28 |
-| **Subtotal** | 35 | 80 | 49.9k | 6.22M | 129.2k | 17.2 | $3.28 |
+| claude-opus-5-5 | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
+| **Subtotal** | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
 
-First 2026-11-15T00:04:13.364Z, last 2026-11-15T00:35:22.115Z.
+First 2026-11-15T00:04:13.364Z, last 2026-11-15T00:36:58.425Z.
 
 ## Per phase
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | 75 | 154 | 60.6k | 4.34M | 353.3k | 16.4 | $1.52 |
-| orchestrator | 35 | 80 | 49.9k | 6.22M | 129.2k | 17.2 | $3.28 |
+| A | 82 | 168 | 70.1k | 4.77M | 365.8k | 18.2 | $1.69 |
+| orchestrator | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
 
 ## Per model
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost | Share |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-sonnet-5-5 | 67 | 138 | 49.2k | 3.85M | 249.4k | 15.1 | $1.50 | 31.3% |
-| claude-haiku-5-5 | 8 | 16 | 11.4k | 490.0k | 103.9k | 1.3 | $0.02 | 0.5% |
-| claude-opus-5-5 | 35 | 80 | 49.9k | 6.22M | 129.2k | 17.2 | $3.28 | 68.2% |
+| claude-sonnet-5-5 | 74 | 152 | 58.7k | 4.28M | 261.9k | 16.9 | $1.67 | 31.5% |
+| claude-haiku-5-5 | 8 | 16 | 11.4k | 490.0k | 103.9k | 1.3 | $0.02 | 0.4% |
+| claude-opus-5-5 | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 | 68.1% |
 
 ## Grand total
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **All** | 110 | 234 | 110.5k | 10.56M | 482.6k | 33.6 | $4.80 |
+| **All** | 122 | 264 | 121.5k | 12.21M | 502.5k | 37.0 | $5.30 |
