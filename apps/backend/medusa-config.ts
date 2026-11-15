@@ -43,6 +43,10 @@ module.exports = defineConfig({
       key: "agentTrust",
       resolve: "./src/modules/agent-trust",
     },
+    // Counter-shop operations (lost sales; restock tables come later). Only for storylines with a POS channel.
+    ...(storyline.channels.includes("pos")
+      ? [{ key: "kiranaOps", resolve: "./src/modules/kirana-ops" }]
+      : []),
     // Stripe payment provider. Sandbox/test keys (sk_test_, pk_test_) work as-is;
     // enable pp_stripe_stripe on regions in the Admin. Webhooks point at
     // /hooks/payment/stripe_stripe with STRIPE_WEBHOOK_SECRET for verification.
