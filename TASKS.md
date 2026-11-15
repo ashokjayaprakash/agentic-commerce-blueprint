@@ -348,15 +348,15 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | A5 | Factory ledger | solo | done | 0c7d30a | verify prices |
 | AF | Phase A review fixes | solo | done | a6be4dc | |
 | Gate A | Harness gate | solo | done | 2b7dcd7 | |
-| B1 | Storyline loader | solo | todo | | |
-| B2 | Brand + persona | 1 | todo | | |
-| B3 | Currency + locale | 2 | todo | | |
-| B4 | Payment adapter | 3 | todo | | |
-| B5 | Data-driven seeding | 1 | todo | | after B2 in lane 1 |
-| B6 | Agent registry | 1 | todo | | after B5 |
-| C1 | `new-storyline` skill | 1 | todo | | |
-| C2 | `template-or-storyline` skill | 2 | todo | | |
-| C3 | Placeholders | 3 | todo | | |
-| D1 | Kirana storyline | solo | todo | | |
-| D2 | Kirana flows | solo | todo | | |
-| E1 | README, v0.1 | solo | todo | | |
+| B1 | Storyline loader | solo | done | eee9283 | storyline.json manifest (decision log) |
+| B2 | Brand + persona | 1 | done | fa40a2d | Mira → storyline brand; palette key brand |
+| B3 | Currency + locale | 2 | done | 4063726 | Intl formatting from region currency/locale |
+| B4 | Payment adapter | 3 | done | 7d2919f | adapters in storefront lib/payment; manual uses pp_system_default |
+| B5 | Data-driven seeding | 1 | done | 503aafa | merged into BD; fashion keeps legacy seed scripts |
+| B6 | Agent registry | 1 | done | 86f65b2 | registry files only; seeding wiring deferred |
+| C1 | `new-storyline` skill | 1 | done | 86f65b2 | new-storyline skill |
+| C2 | `template-or-storyline` skill | 2 | done | 86f65b2 | template-or-storyline skill |
+| C3 | Placeholders | 3 | done | 86f65b2 | docs/extensions placeholders |
+| D1 | Kirana storyline | solo | done | 503aafa | kirana-inr storyline (BD) |
+| D2 | Kirana flows | solo | doing | | final kirana test (E1) |
+| E1 | README, v0.1 | solo | doing | a587bfa | README done; final test running |
