@@ -32,6 +32,7 @@
     "ai": "^7.0.153",
     "clsx": "^2.1.1",
     "instantsearch.js": "4.113.0",
+    "livekit-server-sdk": "2.19.3",
     "lodash": "^4.17.21",
     "next": "16.3.8",
     "pg": "^8.11.3",
