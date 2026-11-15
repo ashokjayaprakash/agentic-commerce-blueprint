@@ -6,6 +6,8 @@ import type { Candidate } from "./resolve"
 export type ShopVariant = Candidate & {
   avgDailySales: number
   purchasePrices: number[]
+  reorderQty: number
+  purchaseUnit?: string
 }
 
 type Row = {
@@ -66,6 +68,8 @@ export async function loadShop(container: MedusaContainer): Promise<ShopVariant[
       aliases: Array.isArray(pm.aliases) ? pm.aliases.filter((a): a is string => typeof a === "string") : [],
       avgDailySales: typeof vm.avgDailySales === "number" ? vm.avgDailySales : 0,
       purchasePrices: nums(vm.purchasePrices),
+      reorderQty: typeof vm.reorderQty === "number" ? vm.reorderQty : 0,
+      purchaseUnit: typeof vm.purchaseUnit === "string" ? vm.purchaseUnit : undefined,
     }
   })
 }
