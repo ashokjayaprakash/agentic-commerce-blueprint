@@ -1,5 +1,5 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { Badge, Button, Checkbox, Container, Heading, Input, Label, Switch, Table, Text } from "@medusajs/ui"
+import { Badge, Button, Checkbox, Container, Heading, Input, Label, Table, Text } from "@medusajs/ui"
 import { useCallback, useEffect, useState } from "react"
 
 type Forecast = { sku: string; title: string; available: number; avgDailySales: number; daysLeft: number | null; trend: string; lostSalesWeek: number }
@@ -21,7 +21,7 @@ type Po = { id: string; distributor_id: string; total: number; delivery_date: st
 type Run = {
   run_id: string
   status: string
-  distributor_a_url: string | null
+  distributors?: { id: string; name: string; kind: string; console_url: string; status: string }[]
   summary_text: string | null
   result: {
     decisions: Decision[]
@@ -121,7 +121,6 @@ const SettingsSection = () => {
 const RestockPage = () => {
   const [forecast, setForecast] = useState<Forecast[]>([])
   const [run, setRun] = useState<Run | null>(null)
-  const [autoReply, setAutoReply] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async (id: string) => setRun(await api<Run>(`/merchant/restock/${id}`)), [])
@@ -151,7 +150,7 @@ const RestockPage = () => {
   const start = async () => {
     setError(null)
     try {
-      const { run_id } = await api<{ run_id: string }>("/merchant/restock", { method: "POST", body: JSON.stringify({ autoReplyA: autoReply }) })
+      const { run_id } = await api<{ run_id: string }>("/merchant/restock", { method: "POST", body: JSON.stringify({}) })
       await load(run_id)
     } catch (e) {
       setError(String(e))
@@ -178,10 +177,6 @@ const RestockPage = () => {
           <Text size="small" className="text-ui-fg-subtle">Run a restock check, review the quotes and approve the orders.</Text>
         </div>
         <div className="flex items-center gap-x-4">
-          <label className="flex items-center gap-x-2">
-            <Switch checked={autoReply} onCheckedChange={setAutoReply} />
-            <Text size="small">Distributor A auto-reply after 20 s</Text>
-          </label>
           <Button onClick={start} disabled={!!run && !DONE.includes(run.status)}>Run restock check</Button>
         </div>
       </Container>
@@ -225,9 +220,13 @@ const RestockPage = () => {
               <Badge color={run.status === "placed" ? "green" : run.status === "cancelled" ? "red" : "blue"} data-testid="run-status">{run.status}</Badge>
               <Text size="small" className="text-ui-fg-subtle">{run.run_id}</Text>
             </div>
-            {run.distributor_a_url && (
-              <a href={run.distributor_a_url} target="_blank" rel="noreferrer" className="text-ui-fg-interactive">Open Distributor A page</a>
-            )}
+            <div className="flex items-center gap-x-3">
+              {(run.distributors ?? []).map((d) => (
+                <a key={d.id} href={d.console_url} target="_blank" rel="noreferrer" className="text-ui-fg-interactive">
+                  {d.name} ({d.status})
+                </a>
+              ))}
+            </div>
           </Container>
 
           <Container>

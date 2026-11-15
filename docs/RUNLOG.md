@@ -466,3 +466,13 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   `spending_limit` 9000; set back to 15000. Admin tsc clean, `act check` at baseline.
 - Open: the Settings form was not clicked in a browser. Admin routes need no middleware edit (Medusa authenticates
   `/admin/*`).
+
+## G7 — Demo run (2026-11-15)
+
+- Merged lanes 1 (G1–G4) and 2 (G5–G6); doc conflicts only. Admin Restock page: removed the A auto-reply switch and
+  the Distributor A link; links each distributor console from `run.distributors`.
+- Slot 0, kirana-inr, through the storefront routes the pages use: reset → restock → Sri Balaji's quote approved on
+  his console proxy → bargaining → `awaiting_approval` (atta from Sri Balaji ₹252 ×10, fastest for an out-of-stock
+  item; oil ₹169 ×30 and sugar ₹2,522 ×2 from Chennai; tea upsell declined; total ₹12,634 ≤ ₹15,000) → approve → two
+  POs placed, both distributor consoles list the orders. All review URLs 200. Reset afterwards.
+- Open: browser click-through by the user; `smoke.md`/`boot-and-test` not yet updated for the new flow; Gate G.
