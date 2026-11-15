@@ -354,6 +354,21 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       })
     }
     room.on(RoomEvent.DataReceived, onData)
+    // The agent's "kc.stage" attribute lasts while it is in the room; read it on join and on change.
+    const readStage = () => {
+      for (const p of Array.from(room.remoteParticipants.values())) {
+        const stage = p.attributes?.["kc.stage"]
+        if (!stage) continue
+        setSarvam(stage === "sarvam")
+        if (stage === "sarvam") {
+          workerVoiceRef.current = true
+          if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+        }
+      }
+    }
+    readStage()
+    room.on(RoomEvent.ParticipantAttributesChanged, readStage)
+    room.on(RoomEvent.ParticipantConnected, readStage)
     const onTrack = (track: { kind: string; attach: () => HTMLElement }) => {
       if (track.kind === "audio") document.body.appendChild(track.attach())
     }
@@ -396,6 +411,8 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     })
     return () => {
       room.off(RoomEvent.DataReceived, onData)
+      room.off(RoomEvent.ParticipantAttributesChanged, readStage)
+      room.off(RoomEvent.ParticipantConnected, readStage)
       room.off(RoomEvent.TrackSubscribed, onTrack)
       room.unregisterTextStreamHandler("lk.transcription")
     }

@@ -280,6 +280,8 @@ export default defineAgent({
 
     // Tell the page who speaks: with Bulbul on the session it must keep its browser voice silent.
     if (models.tts) publishData(TOPIC_EVENTS, { type: "stage", stage: config.stage })
+    // Also as a lasting attribute, so a page that subscribes late still sees the stage.
+    await room.localParticipant?.setAttributes({ "kc.stage": config.stage }).catch(() => undefined)
 
     // Push-to-talk: the clip's transcript lands after the commit (an empty turn that is dropped above), so the
     // reply is started here, as for typed text. Silence Gemma "transcribes" as a request for audio is ignored.
