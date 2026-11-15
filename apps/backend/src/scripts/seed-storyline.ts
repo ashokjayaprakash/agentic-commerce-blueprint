@@ -18,6 +18,7 @@ import {
   createStockLocationsWorkflow,
   createTaxRegionsWorkflow,
   deleteProductsWorkflow,
+  deleteRegionsWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
   updateCustomersWorkflow,
   updateStoresWorkflow,
@@ -100,6 +101,18 @@ export default async function seedStoryline({ container }: ExecArgs) {
     region = { id: result[0].id }
     log(`region ${cfg.name} created`)
   }
+
+  // This database belongs to one storyline: drop other regions (e.g. Europe from the initial migration seed), because
+  // the agentic-commerce plugin builds checkout carts in the first region it finds, and make ours the store default.
+  const { data: allRegions } = await query.graph({ entity: "region", fields: ["id", "name"] })
+  const others = allRegions.filter((r) => r.id !== region!.id).map((r) => r.id)
+  if (others.length) {
+    await deleteRegionsWorkflow(container).run({ input: { ids: others } })
+    log(`removed ${others.length} other region(s)`)
+  }
+  await updateStoresWorkflow(container).run({
+    input: { selector: { id: store.id }, update: { default_region_id: region.id } },
+  })
 
   // Tax regions
   const { data: taxRegions } = await query.graph({ entity: "tax_region", fields: ["country_code"] })

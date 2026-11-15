@@ -36,6 +36,7 @@ env_for() {
   export AUTH_CORS="http://localhost:$SP,http://localhost:$BP"
   export NEXT_PUBLIC_MEDUSA_BACKEND_URL="http://localhost:$BP" NEXT_PUBLIC_BASE_URL="http://localhost:$SP"
   export BACKEND_URL="http://localhost:$BP" STORYLINE="$STORYLINE_ID"
+  export AGENTIC_UCP_BASE_URL="http://localhost:$BP" UCP_AGENT_HEADER="profile=\"http://localhost:$SP/.well-known/ucp\""
   export NEXT_PUBLIC_DEFAULT_REGION=$(node -p "require('$ROOT/storylines/$STORYLINE_ID/storyline.json').region.countries[0]")
   if [ "$1" = backend ]; then export PORT=$BP; else export PORT=$SP; fi
   if [ "$SLOT" != 0 ]; then
