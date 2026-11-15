@@ -1,6 +1,6 @@
 # Factory ledger
 
-Generated at 2026-11-15T00:37:20.958Z (since 2026-11-15) by `scripts/act-ledger`.
+Generated at 2026-11-15T00:42:13.395Z (since 2026-11-15) by `scripts/act-ledger`.
 
 > Costs are estimates from `.factory/prices.json` at API list prices, not a bill. Authoritative usage is in the Anthropic Console / plan usage page. Unknown models show "n/a". Prompt-size price tiers are ignored.
 
@@ -56,28 +56,28 @@ First 2026-11-15T00:35:22.157Z, last 2026-11-15T00:36:19.788Z.
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-opus-5-5 | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
-| **Subtotal** | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
+| claude-opus-5-5 | 47 | 113 | 55.0k | 9.21M | 142.3k | 21.6 | $4.08 |
+| **Subtotal** | 47 | 113 | 55.0k | 9.21M | 142.3k | 21.6 | $4.08 |
 
-First 2026-11-15T00:04:13.364Z, last 2026-11-15T00:36:58.425Z.
+First 2026-11-15T00:04:13.364Z, last 2026-11-15T00:39:46.853Z.
 
 ## Per phase
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A | 82 | 168 | 70.1k | 4.77M | 365.8k | 18.2 | $1.69 |
-| orchestrator | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 |
+| orchestrator | 47 | 113 | 55.0k | 9.21M | 142.3k | 21.6 | $4.08 |
 
 ## Per model
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost | Share |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| claude-sonnet-5-5 | 74 | 152 | 58.7k | 4.28M | 261.9k | 16.9 | $1.67 | 31.5% |
+| claude-sonnet-5-5 | 74 | 152 | 58.7k | 4.28M | 261.9k | 16.9 | $1.67 | 28.9% |
 | claude-haiku-5-5 | 8 | 16 | 11.4k | 490.0k | 103.9k | 1.3 | $0.02 | 0.4% |
-| claude-opus-5-5 | 40 | 96 | 51.4k | 7.45M | 136.7k | 18.8 | $3.61 | 68.1% |
+| claude-opus-5-5 | 47 | 113 | 55.0k | 9.21M | 142.3k | 21.6 | $4.08 | 70.7% |
 
 ## Grand total
 
 |  | Requests | Input | Output | Cache read | Cache write | Active min | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **All** | 122 | 264 | 121.5k | 12.21M | 502.5k | 37.0 | $5.30 |
+| **All** | 129 | 281 | 125.1k | 13.98M | 508.1k | 39.8 | $5.77 |

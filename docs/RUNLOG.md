@@ -126,3 +126,25 @@ Everything else is ignored. Records before `--since` (default 2026-11-15) are dr
 - `act help` prints an empty description for `ledger`: its line-2 comment starts with `//` (Node), but `scripts/act` only strips `#`. Fix in `scripts/act` (outside A5 scope).
 
 **Result:** first run: 7 rows, 106 requests, about $4.70 estimated (ORCH opus $3.28, A1 $0.51, A2 $0.47; A3-A5 in progress).
+
+## Gate A (2026-11-15)
+
+Slot 0 = main, slot 1 = `.worktrees/gateA` (scratch/gateA, DB `act_template_1` reused). Both slots ran at the same time.
+
+| Check | Slot 0 | Slot 1 |
+| --- | --- | --- |
+| V2 `act preflight` | pass (exit 0) | not run (slot 0 preflight only) |
+| V3-V10 `act smoke` | all pass | all pass |
+| V3-V10 `act smoke` while the other slot ran | pass (re-run with slot 1 up) | pass (with slot 0 up) |
+| V15 `act test` | pass, unit 21/21 | not run |
+| V17 `act check` | pass: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4) | not run |
+| V20a two checkouts at once | pass: ports 9000/8000 and 9001/8001, DBs `act_template` / `act_template_1`, `act slots` listed both | pass |
+| V20b `act ledger` | pass: rows for ORCH, A1-A5; 129 requests = 29+21+15+11+6+47; $5.77 (rows sum to $5.78, rounding) | n/a |
+
+Cleanup: both slots stopped, worktree and scratch branch removed, `act slots --prune` marked slot 1 pruned.
+
+Services (stopped after the gate):
+- backend → http://localhost:9000 · storyline=fashion-eur · slot=0 · branch=main
+- storefront → http://localhost:8000 · storyline=fashion-eur · slot=0 · branch=main
+- backend → http://localhost:9001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
+- storefront → http://localhost:8001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
