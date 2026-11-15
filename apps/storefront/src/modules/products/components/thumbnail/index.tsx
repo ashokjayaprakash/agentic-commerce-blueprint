@@ -28,7 +28,7 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   return (
     <div
       className={clx(
-        "relative w-full overflow-hidden p-4 bg-mira-soft shadow-none border-0 rounded-xl",
+        "relative w-full overflow-hidden p-4 bg-brand-soft shadow-none border-0 rounded-xl",
         className,
         {
           "aspect-[1/1]": isFeatured || size === "square",

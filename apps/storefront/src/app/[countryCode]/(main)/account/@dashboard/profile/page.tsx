@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 
+import { STORE_NAME } from "@lib/util/site"
 import ProfilePhone from "@modules/account//components/profile-phone"
 import ProfileBillingAddress from "@modules/account/components/profile-billing-address"
 import ProfileEmail from "@modules/account/components/profile-email"
@@ -10,7 +11,7 @@ import { retrieveCustomer } from "@lib/data/customer"
 
 export const metadata: Metadata = {
   title: "Profile",
-  description: "View and edit your Mira profile.",
+  description: `View and edit your ${STORE_NAME} profile.`,
 }
 
 export default async function Profile() {

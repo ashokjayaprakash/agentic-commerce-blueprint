@@ -9,7 +9,7 @@ export default async function PreviewPrice({ price }: { price: VariantPrice }) {
     <>
       {price.price_type === "sale" && (
         <span
-          className="font-normal line-through text-mira-ink2"
+          className="font-normal line-through text-brand-ink2"
           data-testid="original-price"
         >
           {price.original_price}

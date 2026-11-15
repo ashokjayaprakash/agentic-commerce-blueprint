@@ -38,7 +38,7 @@ export default async function ProductPreview({
           />
           {badge && (
             <span
-              className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-mira-ink"
+              className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-ink"
               data-testid="product-badge"
             >
               {badge}
@@ -47,7 +47,7 @@ export default async function ProductPreview({
         </div>
         <div className="mt-3 flex items-center justify-between gap-x-2">
           <p
-            className="text-base font-semibold text-mira-ink"
+            className="text-base font-semibold text-brand-ink"
             data-testid="product-title"
           >
             {product.title}
@@ -58,7 +58,7 @@ export default async function ProductPreview({
                 <span
                   key={color}
                   title={color}
-                  className="h-3 w-3 rounded-full border border-mira-line"
+                  className="h-3 w-3 rounded-full border border-brand-line"
                   style={{ backgroundColor: color.toLowerCase() }}
                 />
               ))}
@@ -66,10 +66,10 @@ export default async function ProductPreview({
           )}
         </div>
         <div className="mt-1 flex items-baseline justify-between text-sm">
-          <div className="flex items-center gap-x-2 font-bold text-mira-ink">
+          <div className="flex items-center gap-x-2 font-bold text-brand-ink">
             {cheapestPrice && <PreviewPrice price={cheapestPrice} />}
           </div>
-          {sizes && <span className="text-mira-ink2">{sizes}</span>}
+          {sizes && <span className="text-brand-ink2">{sizes}</span>}
         </div>
       </div>
     </LocalizedClientLink>

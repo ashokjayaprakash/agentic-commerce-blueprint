@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import { useParams, usePathname } from "next/navigation"
+import { useBrand } from "../brand"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import {
@@ -248,7 +249,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
 export function SignedInAs() {
   const { signedInAs } = useAssistant()
-  return signedInAs ? <span className="text-xs text-mira-ink2">Signed in as {signedInAs}</span> : null
+  return signedInAs ? <span className="text-xs text-brand-ink2">Signed in as {signedInAs}</span> : null
 }
 
 export function CartRail() {
@@ -268,6 +269,7 @@ export function CartRail() {
 }
 
 export function AssistantChat({ compact = false }: { compact?: boolean }) {
+  const { agentName } = useBrand()
   const { messages, busy, send, state, thread, paid, onOutcome } = useAssistant()
   const [input, setInput] = useState("")
   const lastPaidAt = paid.length ? paid[paid.length - 1].afterIndex : -1
@@ -296,7 +298,7 @@ export function AssistantChat({ compact = false }: { compact?: boolean }) {
               if (part.type === "text") {
                 return m.role === "user" ? (
                   <div key={i} className="flex justify-end">
-                    <div className="w-fit max-w-[85%] whitespace-pre-wrap rounded-[14px_14px_4px_14px] bg-mira-ink px-3 py-2 text-sm text-white">
+                    <div className="w-fit max-w-[85%] whitespace-pre-wrap rounded-[14px_14px_4px_14px] bg-brand-ink px-3 py-2 text-sm text-white">
                       {isDetailsMessage(part.text) ? "Checkout details sent" : part.text}
                     </div>
                   </div>
@@ -354,12 +356,12 @@ export function AssistantChat({ compact = false }: { compact?: boolean }) {
             )}
           </div>
         ))}
-        {busy && <div className="text-sm text-mira-ink2">Working…</div>}
+        {busy && <div className="text-sm text-brand-ink2">Working…</div>}
         <div ref={end} />
       </div>
 
       <form
-        className={compact ? "flex items-end gap-2 border-t border-mira-line bg-white px-4 py-3" : "sticky bottom-0 flex items-end gap-2 bg-white py-3"}
+        className={compact ? "flex items-end gap-2 border-t border-brand-line bg-white px-4 py-3" : "sticky bottom-0 flex items-end gap-2 bg-white py-3"}
         onSubmit={(e) => {
           e.preventDefault()
           if (!input.trim() || busy) return
@@ -370,7 +372,7 @@ export function AssistantChat({ compact = false }: { compact?: boolean }) {
         <textarea
           ref={inputEl}
           rows={1}
-          className="max-h-32 min-w-0 flex-1 resize-none rounded-[20px] border border-mira-line bg-mira-soft px-4 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent"
+          className="max-h-32 min-w-0 flex-1 resize-none rounded-[20px] border border-brand-line bg-brand-soft px-4 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
           name="assistant-message"
           inputMode="text"
           autoComplete="off"
@@ -382,12 +384,12 @@ export function AssistantChat({ compact = false }: { compact?: boolean }) {
               e.currentTarget.form?.requestSubmit()
             }
           }}
-          placeholder="Ask Mira anything…"
+          placeholder={`Ask ${agentName} anything…`}
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full bg-mira-ink px-5 py-2 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mira-accent focus-visible:ring-offset-2 disabled:opacity-50"
+          className="rounded-full bg-brand-ink px-5 py-2 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 disabled:opacity-50"
         >
           Send
         </button>

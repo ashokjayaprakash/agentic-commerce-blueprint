@@ -10,6 +10,7 @@ import {
 } from "ai"
 import { NextRequest, NextResponse } from "next/server"
 
+import { storyline } from "@lib/storyline"
 import { modelFor } from "@lib/ai/config"
 import { autonomyLevel } from "@lib/ai/policy"
 import { buildTools, runReturnStep } from "@lib/ai/tools"
@@ -32,7 +33,7 @@ const rateLimited = (key: string) => {
 
 const instructions = (pageProduct?: { handle: string; title: string }, firstName?: string) =>
   `
-You are the shopping assistant for a Medusa store. All prices are EUR. Help customers discover products, build a cart and, when enabled, complete the purchase.
+Your name is ${storyline.brand.agentName}. ${storyline.brand.persona}
 
 GROUNDING (never break):
 - Mention products, variants, prices, stock, shipping and return terms only if a tool returned them in this conversation. Otherwise say you don't know.

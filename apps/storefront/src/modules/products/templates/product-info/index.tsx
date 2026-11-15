@@ -1,3 +1,4 @@
+import { STORE_NAME } from "@lib/util/site"
 import { HttpTypes } from "@medusajs/types"
 
 type ProductInfoProps = {
@@ -8,11 +9,11 @@ type ProductInfoProps = {
 const ProductInfo = ({ product, category }: ProductInfoProps) => {
   return (
     <div id="product-info" className="flex flex-col gap-y-3">
-      <p className="text-sm text-mira-ink2" data-testid="product-eyebrow">
-        Mira{category ? ` · ${category}` : ""}
+      <p className="text-sm text-brand-ink2" data-testid="product-eyebrow">
+        {STORE_NAME}{category ? ` · ${category}` : ""}
       </p>
       <h1
-        className="text-3xl font-bold leading-tight text-mira-ink"
+        className="text-3xl font-bold leading-tight text-brand-ink"
         data-testid="product-title"
       >
         {product.title}

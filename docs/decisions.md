@@ -4,3 +4,4 @@
 - 2026-11-15: `pnpm-workspace.yaml` includes `packages/*` only; storylines are data directories, not workspace packages.
 - 2026-11-15: Backend logs `storyline=<id>` at boot from `apps/backend/medusa-config.ts` (Medusa has no project-level loaders dir); storefront reads the brand through `src/lib/storyline.ts` (`STORE_NAME`), same value as before.
 - 2026-11-15: The ESLint `no-restricted-imports` rule for storylines is deferred until a storyline ships code (nothing to restrict while storylines are JSON).
+- 2026-11-15: B2: Tailwind palette key renamed `mira` to `brand` (colours `primary`/`accent` read from the storyline in tailwind.config.js, other shades stay literal); client components read store/agent names from a `BrandProvider` (`modules/assistant/brand.tsx`) fed by server layouts; the custom event is now `assistant:open` and test ids `*-ask-agent`; no logo path is hardcoded, so logo is skipped.

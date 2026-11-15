@@ -12,8 +12,8 @@ export default function AssistantPage() {
   return (
       <div className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6 flex items-center gap-3">
-          <h2 className="text-lg font-bold text-mira-ink">Shopping Assistant</h2>
-          <span className="rounded-full bg-mira-accentSoft px-2.5 py-0.5 text-xs font-semibold text-mira-accent">
+          <h2 className="text-lg font-bold text-brand-ink">Shopping Assistant</h2>
+          <span className="rounded-full bg-brand-accentSoft px-2.5 py-0.5 text-xs font-semibold text-brand-accent">
             Sandbox · Stripe test mode
           </span>
           <SignedInAs />
