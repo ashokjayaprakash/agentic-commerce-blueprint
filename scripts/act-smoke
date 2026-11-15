@@ -12,7 +12,8 @@ eq "V4 backend /.well-known/acp.json" "$(code $B/.well-known/acp.json)" 200
 PK=$(pub_key)
 r=$(curl -s -H "x-publishable-api-key: $PK" "$B/store/products?limit=1" || true)
 echo "$r" | grep -q '"products":\[{' && res "V5 store products" ok || res "V5 store products" no
-r=$(curl -s -X POST $S/ucp/v1/catalog/search -H 'Content-Type: application/json' -d '{"query":"shirt"}' || true)
+Q=$(node -p "require('$ROOT/storylines/$STORYLINE_ID/storyline.json').smoke.productQuery")
+r=$(curl -s -X POST $S/ucp/v1/catalog/search -H 'Content-Type: application/json' -d "{\"query\":\"$Q\"}" || true)
 echo "$r" | grep -qiE '"(id|title|name)"' && res "V6 catalog search" ok || res "V6 catalog search" no
 for p in /.well-known/poppy.json /.well-known/oauth-authorization-server/oauth /poppy/openapi.json \
   /.well-known/ai-catalog.json /.well-known/http-message-signatures-directory /auth.md /robots.txt /oauth-ui/sign-in; do

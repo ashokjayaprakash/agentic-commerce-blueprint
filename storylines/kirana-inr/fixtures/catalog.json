@@ -1,0 +1,586 @@
+{
+  "categories": [
+    "Staples",
+    "Dal",
+    "Oil",
+    "Spices",
+    "Tea",
+    "Snacks",
+    "Personal Care"
+  ],
+  "products": [
+    {
+      "title": "Chakki Fresh Atta",
+      "handle": "chakki-fresh-atta",
+      "description": "Whole wheat atta, stone-ground fresh. Soft rotis every time.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "CHAKKI_FRESH_ATTA_1KG",
+          "price": 58,
+          "stock": 20
+        },
+        {
+          "title": "5 kg",
+          "sku": "CHAKKI_FRESH_ATTA_5KG",
+          "price": 265,
+          "stock": 57
+        },
+        {
+          "title": "10 kg",
+          "sku": "CHAKKI_FRESH_ATTA_10KG",
+          "price": 520,
+          "stock": 94
+        }
+      ]
+    },
+    {
+      "title": "Basmati Rice Long Grain",
+      "handle": "basmati-rice-long-grain",
+      "description": "Aged long-grain basmati, fluffy and fragrant.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "BASMATI_RICE_LONG_GRAIN_1KG",
+          "price": 135,
+          "stock": 131
+        },
+        {
+          "title": "5 kg",
+          "sku": "BASMATI_RICE_LONG_GRAIN_5KG",
+          "price": 640,
+          "stock": 168
+        }
+      ]
+    },
+    {
+      "title": "Sona Masoori Rice",
+      "handle": "sona-masoori-rice",
+      "description": "Everyday medium-grain rice for daily meals.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "SONA_MASOORI_RICE_1KG",
+          "price": 62,
+          "stock": 24
+        },
+        {
+          "title": "5 kg",
+          "sku": "SONA_MASOORI_RICE_5KG",
+          "price": 295,
+          "stock": 61
+        },
+        {
+          "title": "10 kg",
+          "sku": "SONA_MASOORI_RICE_10KG",
+          "price": 570,
+          "stock": 98
+        }
+      ]
+    },
+    {
+      "title": "Refined Sugar",
+      "handle": "refined-sugar",
+      "description": "Clean white crystal sugar.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "REFINED_SUGAR_1KG",
+          "price": 48,
+          "stock": 135
+        },
+        {
+          "title": "5 kg",
+          "sku": "REFINED_SUGAR_5KG",
+          "price": 235,
+          "stock": 172
+        }
+      ]
+    },
+    {
+      "title": "Iodised Salt",
+      "handle": "iodised-salt",
+      "description": "Free-flow iodised table salt.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "IODISED_SALT_1KG",
+          "price": 24,
+          "stock": 28
+        }
+      ]
+    },
+    {
+      "title": "Multigrain Atta",
+      "handle": "multigrain-atta",
+      "description": "Atta with oats, ragi, jowar and soya.",
+      "category": "Staples",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "MULTIGRAIN_ATTA_1KG",
+          "price": 78,
+          "stock": 65
+        },
+        {
+          "title": "5 kg",
+          "sku": "MULTIGRAIN_ATTA_5KG",
+          "price": 365,
+          "stock": 102
+        }
+      ]
+    },
+    {
+      "title": "Toor Dal",
+      "handle": "toor-dal",
+      "description": "Unpolished arhar dal, rich in protein.",
+      "category": "Dal",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 g",
+          "sku": "TOOR_DAL_500G",
+          "price": 88,
+          "stock": 139
+        },
+        {
+          "title": "1 kg",
+          "sku": "TOOR_DAL_1KG",
+          "price": 168,
+          "stock": 176
+        }
+      ]
+    },
+    {
+      "title": "Moong Dal",
+      "handle": "moong-dal",
+      "description": "Split yellow moong dal, light and quick to cook.",
+      "category": "Dal",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 g",
+          "sku": "MOONG_DAL_500G",
+          "price": 76,
+          "stock": 32
+        },
+        {
+          "title": "1 kg",
+          "sku": "MOONG_DAL_1KG",
+          "price": 145,
+          "stock": 69
+        }
+      ]
+    },
+    {
+      "title": "Chana Dal",
+      "handle": "chana-dal",
+      "description": "Split Bengal gram, great for dal and snacks.",
+      "category": "Dal",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 g",
+          "sku": "CHANA_DAL_500G",
+          "price": 62,
+          "stock": 106
+        },
+        {
+          "title": "1 kg",
+          "sku": "CHANA_DAL_1KG",
+          "price": 118,
+          "stock": 143
+        }
+      ]
+    },
+    {
+      "title": "Rajma Chitra",
+      "handle": "rajma-chitra",
+      "description": "Chitra rajma, soft and creamy when cooked.",
+      "category": "Dal",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 g",
+          "sku": "RAJMA_CHITRA_500G",
+          "price": 92,
+          "stock": 180
+        },
+        {
+          "title": "1 kg",
+          "sku": "RAJMA_CHITRA_1KG",
+          "price": 175,
+          "stock": 36
+        }
+      ]
+    },
+    {
+      "title": "Sunflower Oil",
+      "handle": "sunflower-oil",
+      "description": "Light refined sunflower oil for everyday cooking.",
+      "category": "Oil",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 L",
+          "sku": "SUNFLOWER_OIL_1L",
+          "price": 145,
+          "stock": 73
+        },
+        {
+          "title": "5 L",
+          "sku": "SUNFLOWER_OIL_5L",
+          "price": 700,
+          "stock": 110
+        }
+      ]
+    },
+    {
+      "title": "Kachi Ghani Mustard Oil",
+      "handle": "kachi-ghani-mustard-oil",
+      "description": "Cold-pressed mustard oil with a strong aroma.",
+      "category": "Oil",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 ml",
+          "sku": "KACHI_GHANI_MUSTARD_OIL_500ML",
+          "price": 95,
+          "stock": 147
+        },
+        {
+          "title": "1 L",
+          "sku": "KACHI_GHANI_MUSTARD_OIL_1L",
+          "price": 185,
+          "stock": 184
+        }
+      ]
+    },
+    {
+      "title": "Pure Cow Ghee",
+      "handle": "pure-cow-ghee",
+      "description": "Slow-cooked desi cow ghee.",
+      "category": "Oil",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "500 ml",
+          "sku": "PURE_COW_GHEE_500ML",
+          "price": 340,
+          "stock": 40
+        },
+        {
+          "title": "1 L",
+          "sku": "PURE_COW_GHEE_1L",
+          "price": 650,
+          "stock": 77
+        }
+      ]
+    },
+    {
+      "title": "Haldi Powder",
+      "handle": "haldi-powder",
+      "description": "Pure turmeric powder, bright colour.",
+      "category": "Spices",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "HALDI_POWDER_100G",
+          "price": 32,
+          "stock": 114
+        },
+        {
+          "title": "200 g",
+          "sku": "HALDI_POWDER_200G",
+          "price": 60,
+          "stock": 151
+        }
+      ]
+    },
+    {
+      "title": "Lal Mirch Powder",
+      "handle": "lal-mirch-powder",
+      "description": "Hot red chilli powder.",
+      "category": "Spices",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "LAL_MIRCH_POWDER_100G",
+          "price": 45,
+          "stock": 188
+        },
+        {
+          "title": "200 g",
+          "sku": "LAL_MIRCH_POWDER_200G",
+          "price": 85,
+          "stock": 44
+        }
+      ]
+    },
+    {
+      "title": "Dhania Powder",
+      "handle": "dhania-powder",
+      "description": "Coriander powder, freshly ground.",
+      "category": "Spices",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "DHANIA_POWDER_100G",
+          "price": 30,
+          "stock": 81
+        },
+        {
+          "title": "200 g",
+          "sku": "DHANIA_POWDER_200G",
+          "price": 56,
+          "stock": 118
+        }
+      ]
+    },
+    {
+      "title": "Garam Masala",
+      "handle": "garam-masala",
+      "description": "Aromatic blend of whole spices.",
+      "category": "Spices",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "50 g",
+          "sku": "GARAM_MASALA_50G",
+          "price": 48,
+          "stock": 155
+        },
+        {
+          "title": "100 g",
+          "sku": "GARAM_MASALA_100G",
+          "price": 90,
+          "stock": 192
+        }
+      ]
+    },
+    {
+      "title": "Jeera Whole",
+      "handle": "jeera-whole",
+      "description": "Whole cumin seeds for tadka.",
+      "category": "Spices",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "JEERA_WHOLE_100G",
+          "price": 55,
+          "stock": 48
+        },
+        {
+          "title": "200 g",
+          "sku": "JEERA_WHOLE_200G",
+          "price": 105,
+          "stock": 85
+        }
+      ]
+    },
+    {
+      "title": "Strong Assam Chai Patti",
+      "handle": "strong-assam-chai-patti",
+      "description": "Dark, strong CTC Assam tea leaves.",
+      "category": "Tea",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "250 g",
+          "sku": "STRONG_ASSAM_CHAI_PATTI_250G",
+          "price": 120,
+          "stock": 122
+        },
+        {
+          "title": "500 g",
+          "sku": "STRONG_ASSAM_CHAI_PATTI_500G",
+          "price": 230,
+          "stock": 159
+        },
+        {
+          "title": "1 kg",
+          "sku": "STRONG_ASSAM_CHAI_PATTI_1KG",
+          "price": 440,
+          "stock": 196
+        }
+      ]
+    },
+    {
+      "title": "Masala Chai Mix",
+      "handle": "masala-chai-mix",
+      "description": "Tea leaves blended with elaichi, adrak and saunf.",
+      "category": "Tea",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "250 g",
+          "sku": "MASALA_CHAI_MIX_250G",
+          "price": 135,
+          "stock": 52
+        }
+      ]
+    },
+    {
+      "title": "Glucose Biscuits",
+      "handle": "glucose-biscuits",
+      "description": "Classic glucose biscuits for chai time.",
+      "category": "Snacks",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "200 g",
+          "sku": "GLUCOSE_BISCUITS_200G",
+          "price": 20,
+          "stock": 89
+        },
+        {
+          "title": "800 g",
+          "sku": "GLUCOSE_BISCUITS_800G",
+          "price": 72,
+          "stock": 126
+        }
+      ]
+    },
+    {
+      "title": "Masala Namkeen Mix",
+      "handle": "masala-namkeen-mix",
+      "description": "Crunchy spicy mix of sev, peanuts and boondi.",
+      "category": "Snacks",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "200 g",
+          "sku": "MASALA_NAMKEEN_MIX_200G",
+          "price": 50,
+          "stock": 163
+        },
+        {
+          "title": "400 g",
+          "sku": "MASALA_NAMKEEN_MIX_400G",
+          "price": 95,
+          "stock": 200
+        }
+      ]
+    },
+    {
+      "title": "Aloo Bhujia",
+      "handle": "aloo-bhujia",
+      "description": "Crispy potato bhujia, spicy and tangy.",
+      "category": "Snacks",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "200 g",
+          "sku": "ALOO_BHUJIA_200G",
+          "price": 55,
+          "stock": 56
+        },
+        {
+          "title": "400 g",
+          "sku": "ALOO_BHUJIA_400G",
+          "price": 105,
+          "stock": 93
+        }
+      ]
+    },
+    {
+      "title": "Instant Masala Noodles",
+      "handle": "instant-masala-noodles",
+      "description": "Quick-cook masala noodles, ready in 2 minutes.",
+      "category": "Snacks",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "70 g",
+          "sku": "INSTANT_MASALA_NOODLES_70G",
+          "price": 14,
+          "stock": 130
+        },
+        {
+          "title": "280 g (4 pack)",
+          "sku": "INSTANT_MASALA_NOODLES_280G4PACK",
+          "price": 56,
+          "stock": 167
+        }
+      ]
+    },
+    {
+      "title": "Neem Bath Soap",
+      "handle": "neem-bath-soap",
+      "description": "Antibacterial neem soap for the whole family.",
+      "category": "Personal Care",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "NEEM_BATH_SOAP_100G",
+          "price": 38,
+          "stock": 23
+        },
+        {
+          "title": "300 g (3 pack)",
+          "sku": "NEEM_BATH_SOAP_300G3PACK",
+          "price": 110,
+          "stock": 60
+        }
+      ]
+    },
+    {
+      "title": "Cavity Care Toothpaste",
+      "handle": "cavity-care-toothpaste",
+      "description": "Fluoride toothpaste with calcium for strong teeth.",
+      "category": "Personal Care",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "100 g",
+          "sku": "CAVITY_CARE_TOOTHPASTE_100G",
+          "price": 62,
+          "stock": 97
+        },
+        {
+          "title": "200 g",
+          "sku": "CAVITY_CARE_TOOTHPASTE_200G",
+          "price": 115,
+          "stock": 134
+        }
+      ]
+    },
+    {
+      "title": "Detergent Powder",
+      "handle": "detergent-powder",
+      "description": "Lemon fresh washing powder for clothes.",
+      "category": "Personal Care",
+      "option": "Pack size",
+      "variants": [
+        {
+          "title": "1 kg",
+          "sku": "DETERGENT_POWDER_1KG",
+          "price": 110,
+          "stock": 171
+        },
+        {
+          "title": "2 kg",
+          "sku": "DETERGENT_POWDER_2KG",
+          "price": 210,
+          "stock": 27
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { ExecArgs } from "@medusajs/framework/types"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+  ProductStatus,
+} from "@medusajs/framework/utils"
+import {
+  createCustomerAddressesWorkflow,
+  createCustomersWorkflow,
+  createInventoryLevelsWorkflow,
+  createProductCategoriesWorkflow,
+  createProductsWorkflow,
+  createRegionsWorkflow,
+  createShippingOptionsWorkflow,
+  createStockLocationsWorkflow,
+  createTaxRegionsWorkflow,
+  deleteProductsWorkflow,
+  linkSalesChannelsToStockLocationWorkflow,
+  updateCustomersWorkflow,
+  updateStoresWorkflow,
+} from "@medusajs/medusa/core-flows"
+import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
+import { storyline } from "../lib/storyline"
+
+type CatalogFixture = {
+  products: {
+    title: string
+    handle: string
+    description: string
+    category?: string
+    option: string
+    variants: { title: string; sku: string; price: number; stock: number }[]
+  }[]
+}
+type CustomerFixture = {
+  email: string
+  password: string
+  first_name: string
+  last_name: string
+  address: Record<string, string>
+}
+
+const LEGACY_HANDLES = ["t-shirt", "sweatshirt", "sweatpants", "shorts"]
+
+const fixture = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(resolve(process.cwd(), "../../storylines", storyline.id, "fixtures", name), "utf8")
+  ) as T
+
+// Seeds the active storyline's fixtures (region, tax, stock location, shipping, catalog, shopper). Idempotent.
+export default async function seedStoryline({ container }: ExecArgs) {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const link = container.resolve(ContainerRegistrationKeys.LINK)
+  const log = (m: string) => console.log(`[seed-storyline] ${m}`)
+  const { region: cfg, brand } = storyline
+  const currency = cfg.currencyCode
+
+  const { data: channels } = await query.graph({ entity: "sales_channel", fields: ["id"], pagination: { take: 1 } })
+  const channelId = channels[0]?.id
+  if (!channelId) throw new MedusaError(MedusaError.Types.NOT_FOUND, "No sales channel; run db:migrate first")
+
+  // Store currency
+  const { data: stores } = await query.graph({ entity: "store", fields: ["id", "supported_currencies.currency_code", "supported_currencies.is_default"] })
+  const store = stores[0]
+  if (!store.supported_currencies.some((c) => c?.currency_code === currency)) {
+    await updateStoresWorkflow(container).run({
+      input: {
+        selector: { id: store.id },
+        update: {
+          supported_currencies: [
+            ...store.supported_currencies.map((c) => ({ currency_code: c!.currency_code, is_default: false })),
+            { currency_code: currency, is_default: true },
+          ],
+        },
+      },
+    })
+    log(`store currency ${currency} added`)
+  }
+
+  // Region
+  const { data: [foundRegion] } = await query.graph({ entity: "region", fields: ["id"], filters: { name: cfg.name } })
+  let region: { id: string } | undefined = foundRegion
+  if (!region) {
+    const { result } = await createRegionsWorkflow(container).run({
+      input: {
+        regions: [
+          {
+            name: cfg.name,
+            currency_code: currency,
+            countries: cfg.countries,
+            payment_providers: ["pp_system_default"],
+            metadata: DEFAULT_REGION_STORE_POLICIES,
+          },
+        ],
+      },
+    })
+    region = { id: result[0].id }
+    log(`region ${cfg.name} created`)
+  }
+
+  // Tax regions
+  const { data: taxRegions } = await query.graph({ entity: "tax_region", fields: ["country_code"] })
+  const missingTax = cfg.countries.filter((c) => !taxRegions.some((t) => t.country_code === c))
+  if (missingTax.length) {
+    await createTaxRegionsWorkflow(container).run({
+      input: missingTax.map((country_code) => ({ country_code, provider_id: "tp_system" })),
+    })
+  }
+
+  // Stock location + fulfillment + shipping option
+  const locationName = `${brand.storeName} Store`
+  const { data: [foundLocation] } = await query.graph({ entity: "stock_location", fields: ["id"], filters: { name: locationName } })
+  let location: { id: string } = foundLocation
+  if (!location) {
+    const { result } = await createStockLocationsWorkflow(container).run({
+      input: { locations: [{ name: locationName, address: { city: "Bengaluru", country_code: cfg.countries[0].toUpperCase(), address_1: "" } }] },
+    })
+    location = { id: result[0].id }
+    const fulfillment = container.resolve(Modules.FULFILLMENT)
+    await link.create({
+      [Modules.STOCK_LOCATION]: { stock_location_id: location.id },
+      [Modules.FULFILLMENT]: { fulfillment_provider_id: "manual_manual" },
+    })
+    const set = await fulfillment.createFulfillmentSets({
+      name: `${locationName} delivery`,
+      type: "shipping",
+      service_zones: [{ name: cfg.name, geo_zones: cfg.countries.map((country_code) => ({ country_code, type: "country" as const })) }],
+    })
+    await link.create({
+      [Modules.STOCK_LOCATION]: { stock_location_id: location.id },
+      [Modules.FULFILLMENT]: { fulfillment_set_id: set.id },
+    })
+    const { data: [profile] } = await query.graph({ entity: "shipping_profile", fields: ["id"] })
+    await createShippingOptionsWorkflow(container).run({
+      input: [
+        {
+          name: "Standard Shipping",
+          price_type: "flat",
+          provider_id: "manual_manual",
+          service_zone_id: set.service_zones[0].id,
+          shipping_profile_id: profile.id,
+          type: { label: "Standard", description: "Delivery in 1-2 days.", code: "standard" },
+          prices: [
+            { currency_code: currency, amount: 40 },
+            { region_id: region.id, amount: 40 },
+          ],
+          rules: [
+            { attribute: "enabled_in_store", value: "true", operator: "eq" },
+            { attribute: "is_return", value: "false", operator: "eq" },
+          ],
+        },
+      ],
+    })
+    await linkSalesChannelsToStockLocationWorkflow(container).run({ input: { id: location.id, add: [channelId] } })
+    log(`stock location + shipping created`)
+  }
+
+  // Drop the legacy fashion products the initial migration seeds
+  const { data: legacy } = await query.graph({ entity: "product", fields: ["id"], filters: { handle: LEGACY_HANDLES } })
+  if (legacy.length) {
+    await deleteProductsWorkflow(container).run({ input: { ids: legacy.map((p) => p.id) } })
+    log(`removed ${legacy.length} legacy products`)
+  }
+
+  // Catalog
+  const catalog = fixture<CatalogFixture>("catalog.json")
+  const { data: foundCats } = await query.graph({ entity: "product_category", fields: ["id", "name"] })
+  const existingCats: { id: string; name: string }[] = foundCats.map((c) => ({ id: c.id, name: c.name }))
+  const catNames = [...new Set(catalog.products.map((p) => p.category).filter((c): c is string => !!c))]
+  const newCats = catNames.filter((n) => !existingCats.some((c) => c.name === n))
+  if (newCats.length) {
+    const { result } = await createProductCategoriesWorkflow(container).run({
+      input: { product_categories: newCats.map((name) => ({ name, is_active: true })) },
+    })
+    existingCats.push(...result.map((c) => ({ id: c.id, name: c.name })))
+  }
+  const { data: existingProducts } = await query.graph({ entity: "product", fields: ["handle"] })
+  const have = new Set(existingProducts.map((p) => p.handle))
+  const todo = catalog.products.filter((p) => !have.has(p.handle))
+  const { data: [profile] } = await query.graph({ entity: "shipping_profile", fields: ["id"] })
+  if (todo.length) {
+    await createProductsWorkflow(container).run({
+      input: {
+        products: todo.map((p) => ({
+          title: p.title,
+          handle: p.handle,
+          description: p.description,
+          status: ProductStatus.PUBLISHED,
+          shipping_profile_id: profile.id,
+          category_ids: p.category ? [existingCats.find((c) => c.name === p.category)!.id] : [],
+          options: [{ title: p.option, values: p.variants.map((v) => v.title) }],
+          variants: p.variants.map((v) => ({
+            title: v.title,
+            sku: v.sku,
+            options: { [p.option]: v.title },
+            prices: [{ amount: v.price, currency_code: currency }],
+          })),
+          sales_channels: [{ id: channelId }],
+        })),
+      },
+    })
+    log(`${todo.length} products created`)
+  }
+
+  // Inventory levels at the location
+  const stockBySku = new Map(catalog.products.flatMap((p) => p.variants.map((v) => [v.sku, v.stock] as const)))
+  const { data: items } = await query.graph({
+    entity: "inventory_item",
+    fields: ["id", "sku", "location_levels.location_id"],
+    filters: { sku: [...stockBySku.keys()] },
+  })
+  const levels = items
+    .filter((i) => !i.location_levels?.some((l) => l?.location_id === location.id))
+    .map((i) => ({ location_id: location.id, inventory_item_id: i.id, stocked_quantity: stockBySku.get(i.sku!)! }))
+  if (levels.length) {
+    await createInventoryLevelsWorkflow(container).run({ input: { inventory_levels: levels } })
+    log(`${levels.length} inventory levels created`)
+  }
+
+  // Demo shopper(s)
+  const customerService = container.resolve(Modules.CUSTOMER)
+  const authService = container.resolve(Modules.AUTH)
+  for (const c of fixture<CustomerFixture[]>("customers.json")) {
+    const [existing] = await customerService.listCustomers({ email: c.email })
+    let customerId: string
+    if (existing) {
+      customerId = existing.id
+      await updateCustomersWorkflow(container).run({
+        input: { selector: { id: customerId }, update: { first_name: c.first_name, last_name: c.last_name } },
+      })
+    } else {
+      const { result } = await createCustomersWorkflow(container).run({
+        input: { customersData: [{ email: c.email, first_name: c.first_name, last_name: c.last_name, has_account: true }] },
+      })
+      customerId = result[0].id
+    }
+    const addresses = await customerService.listCustomerAddresses({ customer_id: customerId })
+    if (!addresses.some((a) => a.address_1 === c.address.address_1)) {
+      await createCustomerAddressesWorkflow(container).run({
+        input: { addresses: [{ ...c.address, customer_id: customerId, is_default_shipping: true, is_default_billing: true }] },
+      })
+    }
+    const identities = await authService.listProviderIdentities({ provider: "emailpass", entity_id: c.email })
+    if (!identities.length) {
+      const { success, authIdentity, error } = await authService.register("emailpass", {
+        body: { email: c.email, password: c.password },
+      } as never)
+      if (!success || !authIdentity) {
+        throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `emailpass register failed: ${error}`)
+      }
+      await authService.updateAuthIdentities({ id: authIdentity.id, app_metadata: { customer_id: customerId } })
+    }
+    log(`customer ${c.email} ready`)
+  }
+  log(`done (${storyline.id})`)
+}

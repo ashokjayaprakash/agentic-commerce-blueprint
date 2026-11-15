@@ -20,8 +20,9 @@ claim_slot() {
 }
 SLOT=$(claim_slot)
 BP=$((9000 + SLOT)); SP=$((8000 + SLOT)); MP=$((7000 + SLOT))
-if [ "$SLOT" = 0 ]; then DB=act_template; else DB=act_template_$SLOT; fi
 STORYLINE_ID=${STORYLINE:-fashion-eur}
+if [ "$SLOT" = 0 ]; then DB=act_template; else DB=act_template_$SLOT; fi
+[ "$STORYLINE_ID" = fashion-eur ] || DB=${DB}_${STORYLINE_ID//-/_}
 
 # env_for <backend|storefront>: run in a subshell; exports the main checkout's env file plus slot overrides.
 env_for() {
@@ -34,7 +35,8 @@ env_for() {
   export STORE_CORS="http://localhost:$SP" ADMIN_CORS="http://localhost:$BP"
   export AUTH_CORS="http://localhost:$SP,http://localhost:$BP"
   export NEXT_PUBLIC_MEDUSA_BACKEND_URL="http://localhost:$BP" NEXT_PUBLIC_BASE_URL="http://localhost:$SP"
-  export BACKEND_URL="http://localhost:$BP"
+  export BACKEND_URL="http://localhost:$BP" STORYLINE="$STORYLINE_ID"
+  export NEXT_PUBLIC_DEFAULT_REGION=$(node -p "require('$ROOT/storylines/$STORYLINE_ID/storyline.json').region.countries[0]")
   if [ "$1" = backend ]; then export PORT=$BP; else export PORT=$SP; fi
   if [ "$SLOT" != 0 ]; then
     local k; k=$(pub_key); [ -n "$k" ] && export NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY="$k"

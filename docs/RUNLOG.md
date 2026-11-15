@@ -197,3 +197,11 @@ Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so 
 - EUR rendering: en-US + EUR gives "€69.00", same as before (checked with Intl).
 - Open: eval case purchase-and-order-status FAILED twice on the local model (qwen3.6 via OLLAMA_MODEL, AGENT_AUTONOMY_LEVEL=L2): searchCatalog "Medusa sweatshirt" returned nothing and the payment-method step 400'd, so it never reached ready_for_complete. Not reachable without a capable model; not currency-related as far as seen.
 - Open: `AGENT_MAX_*_EUR` env names unchanged; pre-commit warns NEXT_PUBLIC_STORE_* aren't in .env.template (inlined by next.config, not env).
+
+## BD — Storyline seeding + kirana-inr
+
+- `scripts/_lib.sh`: DB name per storyline; exports `STORYLINE` and `NEXT_PUBLIC_DEFAULT_REGION` (storyline's first country). `scripts/act-smoke`: V6 uses the manifest's `smoke.productQuery`. `scripts/act-seed`: runs `seed-storyline` when the storyline has `fixtures/catalog.json`, else the legacy fashion order.
+- `apps/backend/src/scripts/seed-storyline.ts`: idempotent region, tax, stock location, shipping option, catalog, inventory, demo shopper (core-flows). Removes the migration's 4 demo products.
+- `storylines/kirana-inr/`: manifest, 27 products / 55 variants, one shopper, smoke.md. Policy caps unchanged (env-driven, not per storyline).
+- Checks (slot 2, DB `act_template_2_kirana_inr`): seed twice OK; `act smoke` V3-V9 pass incl. V6 "atta"; V10 fails (buyer agent searches "shirt" and uses Stripe; not fixed); `act check` at baseline; storefront shows ₹ prices, brand "Sharma Kirana".
+- Not run: fashion-eur smoke on the default storyline.
