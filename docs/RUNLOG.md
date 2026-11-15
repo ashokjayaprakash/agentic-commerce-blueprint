@@ -75,3 +75,25 @@ Logs are in `.factory/logs/` (gitignored).
 - Storyline validation in `act preflight` is a TODO for B1.
 - `act test all` runs `test:integration:http` only (the modules suite finds no tests).
 - DB `act_template_1` was left in place.
+
+## A3 — Hooks and shared settings (2026-11-15)
+
+**Changed:** new `.githooks/pre-commit`, `.githooks/pre-push`, `.claude/hooks/format-on-edit.sh`, `.claude/hooks/no-push.sh`, `.claude/settings.json`. `act setup` already sets `core.hooksPath` (unchanged). `.claude/settings.local.json` is ignored and `.mcp.json` is tracked (both verified).
+
+**Design notes**
+- pre-commit runs eslint and `prettier --check` per app from the app dir, so each app uses its own prettier version and config. Gitleaks runs first (`git --pre-commit --staged`, fallback `protect`). Env and docs checks only warn. `SKIP_ACT_HOOKS=1` skips everything.
+- `settings.json` references `ledger-on-session-end.sh`, which A5 creates.
+
+**Checks**
+
+| Check | Result |
+| --- | --- |
+| scratch .ts with prettier issue | pre-commit exit 1; after fix exit 0; scratch commit reset away |
+| no-push.sh | `git push origin main` and `git -C /x push` exit 2; `git status` exit 0 |
+| format-on-edit.sh on a real .ts file | exit 0 |
+| `jq . .claude/settings.json` | parses |
+| act-statusline with sample JSON | prints a line |
+
+**Open**
+- H2: run `claude plugin install medusa-dev@medusa --scope project` once per clone.
+- The settings keys were used as given; not re-verified against the docs here.

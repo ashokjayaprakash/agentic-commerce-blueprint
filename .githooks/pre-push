@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# pre-push: run act check and act test (skip: SKIP_ACT_HOOKS=1)
+[ "${SKIP_ACT_HOOKS:-}" = 1 ] && exit 0
+cd "$(git rev-parse --show-toplevel)"
+scripts/act check && scripts/act test
