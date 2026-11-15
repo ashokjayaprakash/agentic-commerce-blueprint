@@ -59,3 +59,5 @@ Thumbs.db
 .worktrees/
 .factory/cache/
 .claude/settings.local.json
+
+.factory/logs/
