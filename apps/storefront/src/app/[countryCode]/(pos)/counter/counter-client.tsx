@@ -171,6 +171,8 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const heldRef = useRef(false)
   const waitingRef = useRef(false)
   const voiceRef = useRef(true)
+  // Stage 2: the worker speaks (Bulbul), so the browser voice stays silent.
+  const workerVoiceRef = useRef(false)
   const sentAt = useRef(0)
   const busy = useRef(false)
   const demoRun = useRef(0)
@@ -214,7 +216,12 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     [push]
   )
   const speak = useCallback((text: string) => {
-    if (!voiceRef.current || typeof speechSynthesis === "undefined") return
+    if (
+      workerVoiceRef.current ||
+      !voiceRef.current ||
+      typeof speechSynthesis === "undefined"
+    )
+      return
     speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = "en-IN"
@@ -301,6 +308,11 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       } catch {
         return
       }
+      if ((ev as { type: string }).type === "stage") {
+        workerVoiceRef.current = true
+        if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+        return
+      }
       if (ev.type === "restock") {
         applyRun.current(ev.run)
         return
@@ -340,6 +352,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       })
     }
     room.on(RoomEvent.DataReceived, onData)
+    const onTrack = (track: { kind: string; attach: () => HTMLElement }) => {
+      if (track.kind === "audio") document.body.appendChild(track.attach())
+    }
+    room.on(RoomEvent.TrackSubscribed, onTrack)
 
     room.registerTextStreamHandler("lk.transcription", async (reader) => {
       const attrs = reader.info.attributes ?? {}
@@ -378,6 +394,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     })
     return () => {
       room.off(RoomEvent.DataReceived, onData)
+      room.off(RoomEvent.TrackSubscribed, onTrack)
       room.unregisterTextStreamHandler("lk.transcription")
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers use refs and stable setters

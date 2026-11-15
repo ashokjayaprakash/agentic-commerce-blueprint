@@ -2,6 +2,7 @@
 // and prints kc.events, transcripts and agent replies. Usage: tsx src/probe.ts text "<message>" | wav <file.wav>
 import {
   AudioFrame,
+  AudioStream,
   AudioSource,
   LocalAudioTrack,
   Room,
@@ -27,15 +28,43 @@ token.addGrant({
 })
 const room = new Room()
 
+let t0 = Date.now() // reset when the message or clip is sent
+const ms = () => `+${Date.now() - t0}ms`
+let audioMs = 0
+let lastAudio = ""
+let peak = 0
+let frames = 0
+// Agent speech (stage 2): report time to first audio and total length.
+room.on(RoomEvent.TrackSubscribed, async (track) => {
+  console.log("track subscribed", track.kind, ms())
+  let first = true
+  for await (const f of new AudioStream(track)) {
+    // The agent streams silence between replies; count only frames with signal.
+    peak = Math.max(peak, ...f.data.slice(0, 64).map(Math.abs))
+    frames++
+    const loud = f.data.some((v) => Math.abs(v) > 300)
+    if (!loud) continue
+    if (first) console.log("agent audio first speech frame", ms())
+    first = false
+    audioMs += (f.samplesPerChannel / f.sampleRate) * 1000
+    lastAudio = ms()
+  }
+})
+process.on("exit", () => {
+  console.log("audio frames", frames, "peak", peak)
+  if (audioMs) console.log("agent speech audio", Math.round(audioMs), "ms, last frame", lastAudio)
+})
+
 room.on(RoomEvent.DataReceived, (payload, _p, _k, topic) => {
   if (topic === "kc.events")
-    console.log("kc.events", new TextDecoder().decode(payload))
+    console.log(ms(), "kc.events", new TextDecoder().decode(payload))
 })
 room.registerTextStreamHandler("lk.transcription", async (reader, info) => {
   const attrs = reader.info.attributes ?? {}
   const text = await reader.readAll()
   if (text.trim())
     console.log(
+      ms(),
       attrs["lk.transcribed_track_id"] ? "user transcript:" : "agent reply:",
       text.trim(),
       `(from ${info.identity})`,
@@ -52,7 +81,13 @@ console.log(
 )
 
 if (mode === "text") {
-  await room.localParticipant?.sendText(arg, { topic: "lk.chat" })
+  // "a | b | c" sends several messages in one room, 12 s apart.
+  for (const m of arg.split("|")) {
+    t0 = Date.now()
+    console.log("send:", m.trim())
+    await room.localParticipant?.sendText(m.trim(), { topic: "lk.chat" })
+    await new Promise((r) => setTimeout(r, 12000))
+  }
 } else if (mode === "wav") {
   const wav = readFileSync(arg)
   const start = wav.indexOf("data") + 8 // skip the chunk id and size (afconvert adds filler chunks before it)
@@ -77,11 +112,14 @@ if (mode === "text") {
       ),
     )
   await source.waitForPlayout()
+  t0 = Date.now() // turn committed now: latencies count from the release
   await room.localParticipant?.publishData(
     new TextEncoder().encode(JSON.stringify({ type: "ui", action: "ptt_end" })),
     { topic: "kc.ui", reliable: true },
   )
 }
 await new Promise((r) => setTimeout(r, waitMs))
+for (const p of room.remoteParticipants.values())
+  console.log("remote tracks", p.identity, [...p.trackPublications.values()].map((t) => `${t.kind}:${t.subscribed}`).join(","))
 await room.disconnect()
 process.exit(0)

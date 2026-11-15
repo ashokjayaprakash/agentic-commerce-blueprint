@@ -32,6 +32,12 @@ export const config = {
   ollamaBaseUrl: env("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
   llmModel: env("VOICE_LLM_MODEL", "gemma4:latest"),
   sttModel: env("VOICE_STT_MODEL", "gemma4:latest"),
+  sarvamApiKey: process.env.SARVAM_API_KEY,
+  sarvamBaseUrl: env("SARVAM_BASE_URL", "https://api.sarvam.ai/v1"),
+  sarvamLlmModel: env("SARVAM_LLM_MODEL", "sarvam-105b-conversations"),
+  sarvamSttModel: env("SARVAM_STT_MODEL", "saaras:v3"),
+  sarvamTtsModel: env("SARVAM_TTS_MODEL", "bulbul:v3"),
+  sarvamTtsSpeaker: env("SARVAM_TTS_SPEAKER", "kavitha"),
   ucpBaseUrl: env("AGENTIC_UCP_BASE_URL", "http://localhost:9000"),
   ucpAgentHeader: env(
     "UCP_AGENT_HEADER",

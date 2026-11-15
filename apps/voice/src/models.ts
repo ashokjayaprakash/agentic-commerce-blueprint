@@ -1,13 +1,15 @@
-import { type llm, type stt } from "@livekit/agents"
+import { type llm, type stt, type tts } from "@livekit/agents"
 import * as openai from "@livekit/agents-plugin-openai"
+import * as sarvam from "@livekit/agents-plugin-sarvam"
 import { config, storyline } from "./config.js"
 import { GemmaSTT } from "./stt.js"
 
-export type Models = { stt: stt.STT; llm: llm.LLM }
+export type Models = { stt: stt.STT; llm: llm.LLM; tts?: tts.TTS }
 
 /**
  * The one switch between stages (TRD 8.3). Stage 1 `local`: Gemma on Ollama hears (GemmaSTT) and thinks (OpenAI-compatible
- * LLM); there is no TTS, the page speaks the reply. Stage 2 `sarvam` (F8) plugs in here: Saaras STT, Sarvam LLM, Bulbul TTS.
+ * LLM); there is no TTS, the page speaks the reply. Stage 2 `sarvam` (F8): Saaras STT, Sarvam LLM (OpenAI-compatible),
+ * Bulbul TTS (the worker speaks; the page mutes its browser voice).
  */
 export const buildModels = (): Models => {
   switch (config.stage) {
@@ -25,9 +27,28 @@ export const buildModels = (): Models => {
           temperature: 0,
         }),
       }
+    case "sarvam":
+      return {
+        stt: new sarvam.STT({
+          apiKey: config.sarvamApiKey,
+          model: config.sarvamSttModel as "saaras:v3",
+          languageCode: "ta-IN",
+          mode: "codemix",
+        }),
+        llm: new openai.LLM({
+          baseURL: config.sarvamBaseUrl,
+          apiKey: config.sarvamApiKey,
+          model: config.sarvamLlmModel,
+          temperature: 0,
+        }),
+        tts: new sarvam.TTS({
+          apiKey: config.sarvamApiKey,
+          model: config.sarvamTtsModel as "bulbul:v3",
+          speaker: config.sarvamTtsSpeaker,
+          targetLanguageCode: "ta-IN",
+        }),
+      }
     default:
-      throw new Error(
-        `VOICE_STAGE=${config.stage} is not implemented yet (stage 2 is F8); use VOICE_STAGE=local`,
-      )
+      throw new Error(`Unknown VOICE_STAGE=${config.stage} (local | sarvam)`)
   }
 }

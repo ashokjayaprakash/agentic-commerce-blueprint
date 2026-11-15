@@ -1,7 +1,7 @@
 import { defineAgent, llm, voice, type JobContext } from "@livekit/agents"
 import { RoomEvent } from "@livekit/rtc-node"
 import { z } from "zod"
-import { storyline } from "./config.js"
+import { config, storyline } from "./config.js"
 import {
   Counter,
   newState,
@@ -33,6 +33,7 @@ Tools: for any item the shopper names or asks about, call check_stock first (nev
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
 - resolution "none": say "Sorry, puriyala. Item name sollunga."
 - Just asking if an item is available: answer from check_stock and add nothing.
+The shopper may speak Tamil script: always pass the item to check_stock in English letters as in the catalog (for example "Aashirvaad atta 5 kg").
 qty is the number of items asked for (1 if not said), never a weight or size.
 Use only variant_id values returned by tools. Quote prices only from tool results.`
 
@@ -152,12 +153,14 @@ export default defineAgent({
 
     const models = buildModels()
     let handlePhrase: (text: string) => Promise<boolean> = async () => false
-    const agent = new CounterAgent(buildTools(counter), (text) =>
-      handlePhrase(text),
+    const agent = new CounterAgent(
+      buildTools(counter),
+      (text) => handlePhrase(text),
     )
     const session = new voice.AgentSession<KcState>({
       stt: models.stt,
       llm: models.llm,
+      tts: models.tts,
       userData: state,
       turnDetection: "manual",
     })
@@ -272,8 +275,11 @@ export default defineAgent({
           sess.generateReply({ userInput: ev.text })
         },
       },
-      outputOptions: { audioEnabled: false },
+      outputOptions: { audioEnabled: !!models.tts },
     })
+
+    // Tell the page who speaks: with Bulbul on the session it must keep its browser voice silent.
+    if (models.tts) publishData(TOPIC_EVENTS, { type: "stage", stage: config.stage })
 
     // Push-to-talk: the clip's transcript lands after the commit (an empty turn that is dropped above), so the
     // reply is started here, as for typed text. Silence Gemma "transcribes" as a request for audio is ignored.
