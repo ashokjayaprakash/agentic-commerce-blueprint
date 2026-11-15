@@ -39,8 +39,8 @@ Stop and report to the orchestrator, without working around it, when:
 
 | ID | When | Step |
 | --- | --- | --- |
-| H1 | After A1, before the first boot | Copy env files from the blueprint and give the template its own database: `cp ../agentic-commerce-blueprint/apps/backend/.env apps/backend/.env`, same for `apps/storefront/.env`, then change the database name in `apps/backend/.env` `DATABASE_URL`/`DB_NAME` to `act_template`. Agents never open these files. |
-| H2 | After A3 | Open the repo in Claude Code and accept the Medusa skills plugin prompt (declared in `.claude/settings.json`). |
+| H1 | After A1, before the first boot | Copy env files from the blueprint and give the template its own database: `cp ../agentic-commerce-blueprint/apps/backend/.env apps/backend/.env`, same for `apps/storefront/.env`, then change the database name in `apps/backend/.env` `DATABASE_URL` to `act_template`, and after the first seed set `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` in `apps/storefront/.env` to the new database's publishable key (the key is per database). Agents never open these files. (Done by the orchestrator on 2026-11-15 with the user's go-ahead.) |
+| H2 | After A3 | Open the repo in Claude Code, accept the workspace trust dialog, then run `claude plugin install medusa-dev@medusa --scope project` once per clone. Project settings enable the plugin but do not install it. |
 | H3 | Gate B, V13 only | PDA flow: make sure `~/aj/poc/pda/.dev.vars` has `ANTHROPIC_API_KEY` (Gemma builds a wrong `proposeOrder` body). Watch or approve in the browser if the scripted flow stalls. |
 
 ### 0.5 Phases, lanes and effort
@@ -90,8 +90,10 @@ Files: `scripts/act`, `scripts/_lib.sh`, `scripts/act-<command>`.
   ports free or owned by this checkout. Exit 1 on failure. Never prints values.
 - `act run [backend|storefront|mcp|all]`: preflight, then start on slot ports; restart only a process whose cwd is this
   checkout. Prints `<service> → http://localhost:<port> · storyline=<id> · slot=<n> · branch=<name>`.
-- `act seed`: today runs the blueprint setup steps in order (migrate, better-auth-migrate, agent clients, caps,
-  catalog, return orders); B5 replaces the body.
+- `act seed`: runs the empty-DB order found in A1: migrate, better-auth-migrate, seed-agent-clients, seed-policy-caps,
+  **boot the backend once so Medusa seeds and activates the search index** (wait for `[Search] Seeded "product"` in the
+  log), seed-demo-products, seed-mira-catalog, seed-demo-customer, seed-return-orders. On a new database it also writes
+  that database's publishable key into the slot's storefront env override (never printed). B5 replaces the seed body.
 - `act check`: backend `medusa lint`, storefront `eslint`, `tsc --noEmit` both apps. Storefront lint passes when errors
   are at or below the 16-error baseline.
 - `act test`: backend `test:unit`; `act test all` adds both integration suites.
@@ -311,10 +313,10 @@ key read into a shell variable, never printed.
 | V11 | Shopper agent purchase: in the storefront assistant, search → add → consent → pay (Stripe test card in Stripe's field, or `manual`) → order | order ID shown; order visible in admin. Drive in the browser (claude-in-chrome) or the existing eval runner with one case |
 | V12 | Shopper agent return: on a seeded returnable order, ask for a return → return quote card → confirm | return created in Medusa |
 | V13 | PDA flow (external, `~/aj/poc/pda`, H3): discovery → sign-in → consent → order → status | order ID; `getOrder` returns "pending" |
-| V14 | `GET :9000/agent/spend?customer_email=<email>` with `Authorization: Agent <AGENT_FIRST_PARTY_KEY>` | shows the agent orders just placed |
+| V14 | `GET :9000/agent/spend?customer_email=<email>` with `Authorization: Agent <AGENT_FIRST_PARTY_KEY>` | after V11 or V13, `spent_minor` > 0 for that shopper. Counts used payment consents only, so the signed buyer agent (V10) correctly shows 0 |
 | V15 | `act test` (backend unit) | 21/21 pass (plus any unit tests added for the adapter) |
 | V16 | `act test all` | module integration passes; `stripe-agentic-ucp.e2e` no worse than baseline 1/3 |
-| V17 | `act check` | backend 0 lint errors; storefront at or below 16; tsc clean |
+| V17 | `act check` | backend 0 lint errors; storefront at or below 16 lint errors; storefront tsc clean; backend tsc at or below the 4 pre-existing errors (`stripe-agentic-ucp.e2e.spec.ts` 196/335/336, `seed-demo-customer.ts` 36) |
 | V18a | `grep -rI "Mira" apps/ packages/ --exclude-dir=node_modules` | no hits |
 | V18b | `grep -rIE "€|\"eur\"|'eur'" apps/*/src packages --exclude-dir=node_modules`, excluding tests and `initial-data-seed.ts` | no hits |
 | V19 | `STORYLINE=kirana-inr`: storefront and agent | ₹ prices with `en-IN` format, kirana catalog, agent "Munna" replies in Hinglish |
@@ -330,7 +332,7 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | ID | Task | Lane | Status | Commit | Notes |
 | --- | --- | --- | --- | --- | --- |
 | P0 | Plan (TRD + TASKS) | solo | done | (this commit) | Opus |
-| A1 | Import blueprint, baseline | solo | todo | | needs H1 |
+| A1 | Import blueprint, baseline | solo | done | e6a7e05 | V11-V14 deferred to Gate B (need browser/PDA) |
 | A2 | `act` scripts | solo | todo | | |
 | A3 | Hooks + shared settings | solo | todo | | verify settings keys; then H2 |
 | A4 | Claude setup in repo | solo | todo | | |
