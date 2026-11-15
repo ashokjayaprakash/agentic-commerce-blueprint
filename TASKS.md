@@ -443,9 +443,9 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | E1 | README, v0.1 | solo | done | a587bfa | README; final kirana test; fashion smoke regression pass; tag v0.1 |
 | P1 | Kirana TRD + Phase F plan | solo | done | (this commit) | Opus; docs/kirana-trd.md |
 | F1 | POS channel | solo | done | bc320f0 | counter pickup, walk-in buyer, POS key |
-| F2 | kirana-inr in Tamil | solo | todo | | |
-| F3 | Merchant routes: stock, lost sales, forecast | BE | todo | | |
-| F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | todo | | |
+| F2 | kirana-inr in Tamil | solo | done | a826ccc | 27 products (7 PRD + 20 Tamil fillers); sugar SKU `SUGAR`, bag via purchaseUnitQty |
+| F3 | Merchant routes: stock, lost sales, forecast | BE | doing | | |
+| F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | doing | | |
 | F5 | Soundbox counter page | voice | todo | | |
 | F6 | Restock engine, distributors, admin page | BE | todo | | |
 | F7 | Demo run, fallbacks | solo | todo | | |
