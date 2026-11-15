@@ -1,16 +1,18 @@
 import { type Distributor, type Offer, type OrderLine, type QuoteItem, type Upsell, storylineId } from "./data.js"
 import { askJson } from "./llm.js"
 
-export type ThreadLine = { context_id: string; from: "merchant" | "distributor"; text: string; at: string }
+/** merchant/distributor: the A2A conversation; you/agent: the person talking to their own agent. */
+export type ThreadLine = { context_id: string; from: "merchant" | "distributor" | "you" | "agent"; text: string; at: string }
 export type ConsoleTask = {
   id: string
   context_id: string
   skill: string
-  state: "waiting_approval" | "approved" | "auto_sent" | "done"
+  /** An `order` with poNeedsApproval waits for the person: waiting_approval -> approved | rejected. */
+  state: "waiting_approval" | "approved" | "rejected" | "done"
   items: QuoteItem[]
   draft: Offer[]
+  po?: { po_id: string; lines: OrderLine[]; total: number; delivery_date: string }
   received_at: string
-  deadline_at?: string
 }
 export type OrderRecord = {
   order_ref: string
@@ -36,7 +38,9 @@ export class DistributorAgent {
   orders: OrderRecord[] = []
   private stock = new Map<string, number>()
   private asked = new Map<string, number>()
-  private pending = new Map<string, (offers: Offer[] | null) => void>()
+  /** The quote last sent per run (context), as the person may change it afterwards. */
+  quotes = new Map<string, Offer[]>()
+  private pending = new Map<string, (d: { approve: boolean; reason?: string }) => void>()
 
   constructor(readonly d: Distributor) {
     this.reset()
@@ -47,7 +51,8 @@ export class DistributorAgent {
     this.tasks = []
     this.orders = []
     this.asked.clear()
-    this.pending.clear() // quotes still waiting for approval are dropped, not sent
+    this.quotes.clear()
+    this.pending.clear() // orders still waiting for approval are dropped
     this.stock = new Map(Object.entries(this.d.items).map(([sku, i]) => [sku, i.stock]))
   }
 
@@ -65,7 +70,7 @@ export class DistributorAgent {
       return [
         {
           ...base,
-          kind: d.approval.requiresApproval ? ("quote" as const) : ("list" as const),
+          kind: "list" as const,
           price: spec.listPrice,
           delivery_days: spec.deliveryDays,
           scheme: spec.scheme,
@@ -100,44 +105,86 @@ export class DistributorAgent {
     return { offers, upsell }
   }
 
-  /** The person's edits (or the draft as is) become the quote; edits must name drafted items. */
-  approve(taskId: string, edits?: Partial<Offer>[]): boolean {
+  /** The run the merchant talked to last: the only one the console shows. */
+  currentContext(): string | undefined {
+    return this.thread.filter((l) => l.from === "merchant" || l.from === "distributor").at(-1)?.context_id
+  }
+
+  /** An order that needs the person: wait for Approve or Reject. No timeout. */
+  waitForPo(task: ConsoleTask): Promise<{ approve: boolean; reason?: string }> {
+    task.state = "waiting_approval"
+    return new Promise((resolve) => this.pending.set(task.id, resolve))
+  }
+
+  decideOrder(taskId: string, approve: boolean, reason?: string): boolean {
     const resolve = this.pending.get(taskId)
     const task = this.tasks.find((t) => t.id === taskId)
     if (!resolve || !task) return false
     this.pending.delete(taskId)
-    const offers = task.draft.map((o) => {
-      const e = edits?.find((x) => x.sku === o.sku)
-      const price = Number(e?.unit_price)
-      const days = Number(e?.delivery_days)
-      return {
-        ...o,
-        unit_price: price > 0 ? price : o.unit_price,
-        delivery_days: Number.isInteger(days) && days >= 0 && e?.delivery_days !== undefined ? days : o.delivery_days,
-        scheme: e && "scheme" in e ? e.scheme || undefined : o.scheme,
-      }
-    })
-    task.state = "approved"
-    for (const o of offers) this.asked.set(`${o.sku}:${o.delivery_days}`, o.unit_price)
-    resolve(offers)
+    task.state = approve ? "approved" : "rejected"
+    resolve({ approve, reason })
     return true
   }
 
-  /** Wait for the person on the console; no answer within `approvalTimeoutSec` sends the draft as is. */
-  waitForApproval(task: ConsoleTask): Promise<Offer[]> {
-    const ms = this.d.approval.approvalTimeoutSec * 1000
-    task.state = "waiting_approval"
-    task.deadline_at = new Date(Date.now() + ms).toISOString()
-    return new Promise((resolve) => {
-      this.pending.set(task.id, (offers) => resolve(offers ?? task.draft))
-      setTimeout(() => {
-        if (this.pending.delete(task.id)) {
-          task.state = "auto_sent"
-          this.say(task.context_id, "distributor", `No answer within ${this.d.approval.approvalTimeoutSec} s, so the agent sent its own quote.`)
-          resolve(task.draft)
-        }
-      }, ms)
-    })
+  /** Change one item of the run's current quote (price not below the floor, or delivery days). Returns what happened. */
+  change(context_id: string, sku: string, patch: { unit_price?: number; delivery_days?: number }): { text: string; applied?: { sku: string; unit_price: number; delivery_days: number } } {
+    const spec = this.d.items[sku]
+    const offer = this.quotes.get(context_id)?.find((o) => o.sku === sku)
+    if (!spec || !offer) return { text: `There is no current quote for ${sku}.` }
+    const notes: string[] = []
+    if (patch.unit_price !== undefined && Number.isFinite(patch.unit_price)) {
+      const p = clamp(patch.unit_price, spec.floorPrice, Number.MAX_SAFE_INTEGER)
+      if (p !== patch.unit_price) notes.push(`${rupees(patch.unit_price)} is under the floor, so I used ${rupees(p)}`)
+      offer.unit_price = p
+    }
+    if (patch.delivery_days !== undefined && Number.isInteger(patch.delivery_days) && patch.delivery_days >= 0) offer.delivery_days = patch.delivery_days
+    this.asked.set(`${sku}:${offer.delivery_days}`, offer.unit_price)
+    return {
+      text: `${sku} is now ${rupees(offer.unit_price)}, delivery in ${offer.delivery_days} day(s)${notes.length ? ` (${notes.join("; ")})` : ""}.`,
+      applied: { sku, unit_price: offer.unit_price, delivery_days: offer.delivery_days },
+    }
+  }
+
+  /** Stock, price and delivery of one item, from data. */
+  availability(sku: string): string {
+    const spec = this.d.items[sku]
+    if (!spec) return `${this.d.name} does not stock ${sku}.`
+    const left = this.stock.get(sku) ?? 0
+    return `${sku}: ${left} in stock, list ${rupees(spec.listPrice)}, delivery in ${spec.deliveryDays} day(s).`
+  }
+
+  /** The person talks to their own agent: the model picks a tool, code runs it (data and the floor decide, not the model). */
+  async converse(text: string): Promise<{ reply: string; applied?: { sku: string; unit_price: number; delivery_days: number }; context_id?: string }> {
+    const d = this.d
+    const context_id = this.currentContext()
+    const quote = context_id ? (this.quotes.get(context_id) ?? []) : []
+    const skus = Object.keys(d.items)
+    const pick = await askJson<{ tool?: string; sku?: string; unit_price?: number; delivery_days?: number; reply?: string }>(
+      d.persona,
+      `You are talking to the owner of ${d.name}. They said: "${text}".\nItems you stock: ${skus.join(", ")}. Current quote: ${JSON.stringify(quote.map((o) => ({ sku: o.sku, unit_price: o.unit_price, delivery_days: o.delivery_days })))}.\nTools: "set_price" (sku, unit_price), "set_delivery" (sku, delivery_days), "availability" (sku), "none".\nReturn {"tool","sku","unit_price","delivery_days","reply"} where reply is one short sentence for the owner.`,
+      d.llmTimeoutSec,
+      `${d.id} chat`
+    )
+    const sku = pick?.sku && skus.includes(pick.sku) ? pick.sku : skus.find((s) => text.toLowerCase().includes(s.toLowerCase()))
+    if (pick?.tool === "set_price" || pick?.tool === "set_delivery") {
+      if (!context_id || !sku) return { reply: "There is no current quote to change." }
+      const r = this.change(context_id, sku, pick.tool === "set_price" ? { unit_price: Number(pick.unit_price) } : { delivery_days: Number(pick.delivery_days) })
+      return { reply: r.text, applied: r.applied, context_id }
+    }
+    if (sku && (pick?.tool === "availability" || !pick)) return { reply: this.availability(sku) }
+    return { reply: pick?.reply ?? "I can change a price or delivery day on the current quote, or tell you what is in stock." }
+  }
+
+  /** A follow-up from the merchant: the model answers from the distributor's data. */
+  async answerMerchant(text: string): Promise<string> {
+    const d = this.d
+    const r = await askJson<{ reply?: string }>(
+      d.persona,
+      `The buyer (Murugan Stores) writes: "${text}".\nYour data: ${JSON.stringify(Object.fromEntries(Object.entries(d.items).map(([sku, i]) => [sku, { list: i.listPrice, floor: i.floorPrice, days: i.deliveryDays, stock: this.stock.get(sku) }])))}, terms ${d.terms}. Never go below the floor.\nReturn {"reply": "<one or two short sentences>"}.`,
+      d.llmTimeoutSec,
+      `${d.id} follow-up`
+    )
+    return r?.reply ?? `Noted, ${d.name} will get back to you.`
   }
 
   /** A counter-offer on one item: the model decides within [floor, current ask]; code enforces the floor. */

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 
 /**
  * Proxy to one distributor agent's console API (TRD 16.2/16.4), so the agent key stays on the server.
- * GET -> the agent's `/console`; POST {task_id, offers?} -> `/console/tasks/:id/approve`.
+ * GET -> the agent's `/console` (current run only). POST {action:"chat", text, to:"agent"|"merchant"} -> `/console/chat`;
+ * POST {action:"order", task_id, approve, reason?} -> `/console/orders/:id/decision`.
  */
 const urlOf = (id: string) =>
   Object.fromEntries(
@@ -29,9 +30,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const body = (await req.json().catch(() => ({}))) as { task_id?: string; offers?: unknown }
-  return call((await params).id, `/console/tasks/${encodeURIComponent(body.task_id ?? "")}/approve`, {
-    method: "POST",
-    body: JSON.stringify({ offers: body.offers }),
-  })
+  const body = (await req.json().catch(() => ({}))) as { action?: string; text?: string; to?: string; task_id?: string; approve?: boolean; reason?: string }
+  const { id } = await params
+  if (body.action === "chat") return call(id, "/console/chat", { method: "POST", body: JSON.stringify({ text: body.text, to: body.to }) })
+  if (body.action === "order")
+    return call(id, `/console/orders/${encodeURIComponent(body.task_id ?? "")}/decision`, { method: "POST", body: JSON.stringify({ approve: body.approve === true, reason: body.reason }) })
+  return NextResponse.json({ error: "unknown action" }, { status: 400 })
 }

@@ -19,6 +19,7 @@ import { UserBuilder, agentCardHandler, jsonRpcHandler } from "@a2a-js/sdk/serve
 import express from "express"
 import { DistributorAgent, type ConsoleTask, rupees } from "./agent.js"
 import { type OrderLine, type QuoteItem, loadDistributor } from "./data.js"
+import { type Change, tellMerchant } from "./merchant.js"
 
 const id = process.env.DISTRIBUTOR
 const port = Number(process.env.SUPPLIER_AGENT_PORT)
@@ -68,7 +69,8 @@ const card: AgentCard = {
   skills: [
     skill("quote", "Quote", "Prices, delivery days and terms for a list of items."),
     skill("counter", "Counter", "Answer a counter-offer on one item."),
-    skill("order", "Order", "Confirm a purchase order."),
+    skill("order", "Order", "Confirm a purchase order (the owner may approve or reject it first)."),
+    skill("message", "Message", "A follow-up question or note from the buyer."),
   ],
   signatures: [],
 }
@@ -117,28 +119,35 @@ class Executor implements AgentExecutor {
       if (body.skill === "quote") {
         const items = (body.items ?? []) as QuoteItem[]
         const { offers, upsell } = await agent.draft(items)
-        const ct: ConsoleTask = { id: taskId, context_id: contextId, skill: "quote", state: "done", items, draft: offers, received_at: ts() }
-        agent.tasks.push(ct)
-        let sent = offers
-        if (d.approval.requiresApproval) {
-          const note = `Drafted a quote for ${offers.length} item(s); waiting for ${d.name} to approve it.`
-          agent.say(contextId, "distributor", note)
-          bus.publish(
-            status(taskId, contextId, TaskState.TASK_STATE_INPUT_REQUIRED, message(contextId, taskId, textPart(note), dataPart({ draft: offers, approval_timeout_sec: d.approval.approvalTimeoutSec })))
-          )
-          interrupted = true
-          sent = await agent.waitForApproval(ct)
-        }
-        ct.state = ct.state === "waiting_approval" ? "done" : ct.state
-        await finish({ offers: sent, upsell }, sent.length ? `Quote: ${sent.map(offerLine).join("; ")}. ${d.terms}.` : "Sorry, none of those items are in stock.")
+        agent.tasks.push({ id: taskId, context_id: contextId, skill: "quote", state: "done", items, draft: offers, received_at: ts() })
+        agent.quotes.set(contextId, offers)
+        await finish({ offers, upsell }, offers.length ? `Quote: ${offers.map(offerLine).join("; ")}. ${d.terms}.` : "Sorry, none of those items are in stock.")
       } else if (body.skill === "counter") {
         const r = await agent.counter(String(body.sku), Number(body.price), Number(body.delivery_days), Number(body.round ?? 1))
         await finish(r, r.status === "accepted" ? `Accepted ${body.sku} at ${rupees(r.unit_price)}.` : `Best I can do on ${body.sku} is ${rupees(r.unit_price)}.`)
       } else if (body.skill === "order") {
-        const r = agent.placeOrder(contextId, String(body.po_id), (body.lines ?? []) as OrderLine[], Number(body.total), String(body.delivery_date))
-        await finish(r, r.status === "confirmed" ? `Order ${r.order_ref} confirmed, ${rupees(Number(body.total))}.` : `Cannot confirm: ${r.reason}.`, r.status === "confirmed" ? TaskState.TASK_STATE_COMPLETED : TaskState.TASK_STATE_REJECTED)
+        const po = { po_id: String(body.po_id), lines: (body.lines ?? []) as OrderLine[], total: Number(body.total), delivery_date: String(body.delivery_date) }
+        if (d.poNeedsApproval) {
+          const ct: ConsoleTask = { id: taskId, context_id: contextId, skill: "order", state: "waiting_approval", items: [], draft: [], po, received_at: ts() }
+          agent.tasks.push(ct)
+          const note = `Purchase order ${po.po_id} for ${rupees(po.total)} is waiting for ${d.name} to approve or reject it.`
+          agent.say(contextId, "distributor", note)
+          bus.publish(status(taskId, contextId, TaskState.TASK_STATE_INPUT_REQUIRED, message(contextId, taskId, textPart(note), dataPart({ po_id: po.po_id }))))
+          interrupted = true
+          const verdict = await agent.waitForPo(ct)
+          if (!verdict.approve) {
+            const reason = verdict.reason || "no reason given"
+            await finish({ status: "rejected", reason }, `${d.name} rejected the order: ${reason}.`, TaskState.TASK_STATE_REJECTED)
+            return
+          }
+        }
+        const r = agent.placeOrder(contextId, po.po_id, po.lines, po.total, po.delivery_date)
+        await finish(r, r.status === "confirmed" ? `Order ${r.order_ref} confirmed, ${rupees(po.total)}.` : `Cannot confirm: ${r.reason}.`, r.status === "confirmed" ? TaskState.TASK_STATE_COMPLETED : TaskState.TASK_STATE_REJECTED)
+      } else if (body.skill === "message") {
+        const reply = await agent.answerMerchant(String(line ?? ""))
+        await finish({ reply }, reply)
       } else {
-        await finish({ error: "unknown skill" }, "I can quote, counter or take an order.", TaskState.TASK_STATE_REJECTED)
+        await finish({ error: "unknown skill" }, "I can quote, counter, take an order or answer a message.", TaskState.TASK_STATE_REJECTED)
       }
     } catch (err) {
       console.error(`[${id}] ${body.skill} failed`, err)
@@ -161,22 +170,60 @@ app.use((req, res, next) => {
 })
 app.use("/a2a/jsonrpc", jsonRpcHandler({ requestHandler: handler, userBuilder: UserBuilder.noAuthentication }))
 
-// Console API (the distributor's phone page): tasks, thread, orders; approve or edit a drafted quote; reset.
+// Console API (the distributor's chat page): the current run only; talk to the own agent or to the merchant; decide orders; reset.
 app.get("/console", (_req, res) => {
+  const ctx = agent.currentContext()
+  const mine = <T extends { context_id: string }>(rows: T[]) => rows.filter((r) => r.context_id === ctx)
   res.json({
-    distributor: { id: d.id, name: d.name, kind: d.kind, terms: d.terms, approval: d.approval },
-    tasks: agent.tasks,
-    thread: agent.thread,
-    orders: agent.orders,
+    distributor: { id: d.id, name: d.name, kind: d.kind, terms: d.terms, poNeedsApproval: d.poNeedsApproval },
+    context_id: ctx ?? null,
+    tasks: mine(agent.tasks).filter((t) => t.skill === "order"),
+    thread: mine(agent.thread),
+    orders: mine(agent.orders),
   })
 })
-app.post("/console/tasks/:id/approve", express.json(), (req, res) => {
-  const edits = Array.isArray(req.body?.offers) ? req.body.offers : undefined
-  if (agent.approve(req.params.id, edits)) {
-    const t = agent.tasks.find((x) => x.id === req.params.id)
-    if (t) agent.say(t.context_id, "distributor", `${d.name} approved the quote.`)
-    res.json({ approved: true })
+app.post("/console/orders/:id/decision", express.json(), (req, res) => {
+  const approve = req.body?.approve === true
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : undefined
+  const t = agent.tasks.find((x) => x.id === req.params.id)
+  if (!approve && !reason) {
+    res.status(400).json({ type: "reason_required" })
+    return
+  }
+  if (t && agent.decideOrder(t.id, approve, reason)) {
+    if (approve) agent.say(t.context_id, "distributor", `${d.name} approved the order.`)
+    res.json({ decided: true })
   } else res.status(404).json({ type: "not_waiting" })
+})
+// { text, to: "agent" | "merchant" }: "agent" runs the model with tools (changes go to the merchant over A2A); "merchant" is a direct A2A message.
+app.post("/console/chat", express.json(), async (req, res) => {
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : ""
+  const ctx = agent.currentContext()
+  if (!text) {
+    res.status(400).json({ type: "text_required" })
+    return
+  }
+  if (!ctx) {
+    res.status(409).json({ type: "no_run", message: "No restock run yet." })
+    return
+  }
+  if (req.body?.to === "merchant") {
+    agent.say(ctx, "distributor", text)
+    const reply = await tellMerchant(ctx, d.id, text)
+    agent.say(ctx, "merchant", reply ?? "Murugan Stores did not answer.")
+  } else {
+    agent.say(ctx, "you", text)
+    const r = await agent.converse(text)
+    agent.say(ctx, "agent", r.reply)
+    if (r.applied) {
+      const change: Change = { sku: r.applied.sku, unit_price: r.applied.unit_price, delivery_days: r.applied.delivery_days }
+      const note = `Update to the quote: ${r.reply}`
+      agent.say(ctx, "distributor", note)
+      const reply = await tellMerchant(ctx, d.id, note, change)
+      agent.say(ctx, "merchant", reply ?? "Murugan Stores did not answer.")
+    }
+  }
+  res.json({ ok: true })
 })
 app.post("/console/reset", (_req, res) => {
   agent.reset()

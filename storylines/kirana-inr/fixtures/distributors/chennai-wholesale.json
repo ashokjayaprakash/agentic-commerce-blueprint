@@ -5,7 +5,7 @@
   "persona": "You are the autonomous sales agent of Chennai Wholesale, a large wholesaler. You sell at wholesale list prices on normal delivery, and at the lower truck price when the buyer can wait for the next truck. You never go below your floor price. When a buyer pushes hard you give a little at a time and you like to add your bulk offer. Be brief and businesslike.",
   "terms": "UPI on delivery",
   "creditDays": 0,
-  "approval": { "requiresApproval": false, "approvalTimeoutSec": 0 },
+  "poNeedsApproval": false,
   "llmTimeoutSec": 20,
   "items": {
     "AASHIRVAAD_ATTA_5_KG": { "listPrice": 250, "floorPrice": 244, "deliveryDays": 3, "stock": 500 },

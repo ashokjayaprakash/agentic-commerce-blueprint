@@ -2,12 +2,13 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import type KiranaOpsModuleService from "../../modules/kirana-ops/service"
 import { daysLeft, loadShop, priceTrend } from "../kirana/catalog"
 import { storyline } from "../storyline"
-import { type Agent, connect, resultData, resultText, send, supplierUrls, taskKind, waitForTask } from "./a2a"
+import { type Agent, connect, resultData, resultText, send, supplierUrls, taskKind } from "./a2a"
 import { audit } from "./audit"
 import { checkMandate, decide, decideUpsell, rupees, summarize } from "./decide"
 import { loadDistributors } from "./fixtures"
 import { askJson, merchantFixture } from "./merchant-llm"
 import { MandateError, weekPlaced } from "./purchase-orders"
+import { type DistributorView, RunLog, type ThreadLine } from "./run-log"
 import { type RestockSettings, getRestockSettings } from "./settings"
 import { type Decision, type Offer, type RestockItem, type UpsellDecision, json } from "./types"
 
@@ -21,59 +22,6 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export class RunStateError extends Error {}
 /** A distributor agent did not confirm an order (approve answers 502). */
 export class OrderError extends Error {}
-
-export type ThreadLine = { distributor_id: string; from: "merchant" | "distributor"; text: string; at: string }
-export type DistributorStatus = "asked" | "waiting_approval" | "quoted" | "negotiating" | "ordered" | "failed"
-type DistributorView = { id: string; name: string; kind: string; console_url: string; status: DistributorStatus }
-
-const consoleUrl = (id: string) =>
-  `${process.env.STOREFRONT_URL ?? "http://localhost:8000"}/${storyline.region.countries[0]}/distributor/${id}`
-
-/** The negotiation thread and the distributors' states of one run, saved in the run's `decisions` JSON as they change. */
-class RunLog {
-  thread: ThreadLine[] = []
-  distributors: DistributorView[] = []
-  result: Record<string, unknown> = {}
-  private queue: Promise<void> = Promise.resolve()
-
-  constructor(
-    private c: MedusaContainer,
-    private runId: string
-  ) {}
-
-  static async load(c: MedusaContainer, runId: string) {
-    const log = new RunLog(c, runId)
-    const d = ((await kirana(c).retrieveRestockRun(runId)).decisions ?? {}) as Record<string, unknown>
-    const { thread, distributors, ...result } = d
-    log.thread = (thread as ThreadLine[] | undefined) ?? []
-    log.distributors = (distributors as DistributorView[] | undefined) ?? []
-    log.result = result
-    return log
-  }
-
-  add(v: Omit<DistributorView, "console_url" | "status">) {
-    this.distributors.push({ ...v, console_url: consoleUrl(v.id), status: "asked" })
-    this.flush()
-  }
-  status(id: string, status: DistributorStatus) {
-    const d = this.distributors.find((x) => x.id === id)
-    if (d) d.status = status
-    this.flush()
-  }
-  say(distributor_id: string, from: ThreadLine["from"], text: string) {
-    this.thread.push({ distributor_id, from, text, at: new Date().toISOString() })
-    this.flush()
-  }
-  flush() {
-    this.queue = this.queue
-      .then(() => kirana(this.c).updateRestockRuns({ id: this.runId, decisions: json({ ...this.result, thread: this.thread, distributors: this.distributors }) }))
-      .then(() => undefined)
-      .catch((e) => console.error("[restock] could not save the run log", e))
-  }
-  idle() {
-    return this.queue
-  }
-}
 
 /** Start a run: the row, then the engine in the background. */
 export async function startRun(c: MedusaContainer) {
@@ -91,7 +39,7 @@ type Quoted = { agent: Agent; offers: Offer[]; upsell?: { sku: string; qty: numb
 type Round = { round: number; counter: number; reply: number; status: string }
 type Negotiation = { sku: string; distributor_id: string; offered: number; final: number; rounds: Round[] }
 
-/** Ask one distributor for a quote over A2A; a person-approved quote (input-required) is waited for. */
+/** Ask one distributor for a quote over A2A. Quotes are always automatic. */
 async function askQuote(
   c: MedusaContainer,
   runId: string,
@@ -104,19 +52,13 @@ async function askQuote(
   log.say(agent.id, "merchant", text)
   await audit(c, "procurement", "quote.requested", runId, { distributor: agent.id, items: items.map((i) => ({ sku: i.sku, qty: i.qty })), reason: `quote requested from ${agent.name}` })
   try {
-    let task = await send(
+    const task = await send(
       agent,
       runId,
       { skill: "quote", items: items.map((i) => ({ sku: i.sku, title: i.title, qty: i.qty, unit: i.unit, needByDays: i.daysLeft })) },
       text,
       fx.llmTimeoutSec + fx.waitMarginSec
     )
-    if ((await taskKind(task)) === "input-required") {
-      const wait = resultData<{ approval_timeout_sec?: number }>(task)?.approval_timeout_sec ?? 0
-      log.say(agent.id, "distributor", resultText(task) ?? "Waiting for approval.")
-      log.status(agent.id, "waiting_approval")
-      task = await waitForTask(agent, task, wait + fx.waitMarginSec)
-    }
     if ((await taskKind(task)) !== "completed") throw new Error(resultText(task) ?? "no quote")
     const data = resultData<{ offers: Omit<Offer, "distributor_id" | "distributor_name">[]; upsell?: Quoted["upsell"] }>(task)
     const offers = (data?.offers ?? []).map((o) => ({ ...o, distributor_id: agent.id, distributor_name: agent.name }))
@@ -238,7 +180,7 @@ async function execute(c: MedusaContainer, runId: string) {
     reason: `${items.length} items at ${settings.reorderDays} days or less`,
   })
 
-  // Quotes from every agent in parallel (a person-approved quote may wait for its console).
+  // Quotes from every agent in parallel.
   const quoted = (await Promise.all(agents.map((a) => askQuote(c, runId, log, a, items)))).filter((q): q is Quoted => !!q)
   const offers = quoted.flatMap((q) => q.offers)
   await k.createQuotes(
@@ -315,6 +257,7 @@ async function execute(c: MedusaContainer, runId: string) {
   log.result = {
     decisions,
     skipped,
+    offers,
     upsell: upsell ?? null,
     negotiation,
     totals: {
@@ -340,43 +283,166 @@ async function execute(c: MedusaContainer, runId: string) {
   }
 }
 
-/** Approve a run: stamp it, re-check the mandate per order, send each `order` over A2A and mark the PO placed on `confirmed`. */
+type PoRow = { id: string; distributor_id: string; total: unknown; delivery_date: unknown; lines: unknown }
+type PoLineRow = { sku: string; title?: string; qty: number; unit_price: number; free_qty?: number; variant_id?: string; unit?: string }
+export type Alternative = {
+  for_po_id: string
+  distributor_id: string
+  distributor_name: string
+  lines: (PoLineRow & { variant_id: string })[]
+  total: number
+  delivery_days: number
+  terms: string
+}
+
+/** Send one `order` over A2A. A distributor whose person must approve answers input-required: the PO waits and a watcher follows the task. */
+async function sendOrder(c: MedusaContainer, log: RunLog, runId: string, po: PoRow) {
+  const k = kirana(c)
+  const fx = merchantFixture()
+  const lines = (po.lines as PoLineRow[]).map((l) => ({ sku: l.sku, qty: l.qty, unit_price: l.unit_price, free_qty: l.free_qty }))
+  const text = `Order ${po.id}: ${lines.map((l) => `${l.sku} x${l.qty}`).join(", ")}, total ${rupees(Number(po.total))}.`
+  log.say(po.distributor_id, "merchant", text)
+  let agent: Agent
+  let task
+  try {
+    agent = await connect(po.distributor_id)
+    task = await send(agent, runId, { skill: "order", po_id: po.id, lines, total: Number(po.total), delivery_date: new Date(po.delivery_date as Date).toISOString() }, text, fx.llmTimeoutSec + fx.waitMarginSec)
+  } catch (err) {
+    await log.idle()
+    throw new OrderError(`${po.distributor_id} did not answer the order: ${errText(err)}`)
+  }
+  if ((await taskKind(task)) === "input-required") {
+    log.say(po.distributor_id, "distributor", resultText(task) ?? "Waiting for approval.")
+    log.status(po.distributor_id, "waiting_approval")
+    await k.updatePurchaseOrders({ id: po.id, status: "awaiting_distributor" })
+    void watchOrder(c, runId, agent, po, task.id).catch((e) => console.error(`[restock] watching ${po.id} failed`, e))
+    return
+  }
+  await settleOrder(c, log, runId, po, task)
+}
+
+/** No timeout: poll until the distributor's person approves or rejects (stops if the run is gone, e.g. after a reset). */
+async function watchOrder(c: MedusaContainer, runId: string, agent: Agent, po: PoRow, taskId: string) {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 2000))
+    try {
+      await kirana(c).retrieveRestockRun(runId)
+    } catch {
+      return
+    }
+    const task = await agent.client.getTask({ tenant: "", id: taskId, historyLength: 0 })
+    if ((await taskKind(task)) === "input-required") continue
+    const log = await RunLog.load(c, runId)
+    await settleOrder(c, log, runId, po, task)
+    await log.idle()
+    return
+  }
+}
+
+/** The order's final answer: confirmed -> placed; anything else -> rejected with the reason and, if possible, an alternative. */
+async function settleOrder(c: MedusaContainer, log: RunLog, runId: string, po: PoRow, task: Parameters<typeof resultData>[0]) {
+  const k = kirana(c)
+  const reply = resultData<{ status: string; order_ref?: string; reason?: string }>(task)
+  log.say(po.distributor_id, "distributor", resultText(task) ?? reply?.status ?? "no answer")
+  if (reply?.status === "confirmed") {
+    await k.updatePurchaseOrders({ id: po.id, status: "placed" })
+    log.status(po.distributor_id, "ordered")
+    await audit(c, "procurement", "po.created", po.id, {
+      run_id: runId,
+      distributor: po.distributor_id,
+      order_ref: reply.order_ref,
+      total: Number(po.total),
+      reason: `PO ${rupees(Number(po.total))} placed with ${po.distributor_id}`,
+    })
+    return
+  }
+  const reason = reply?.reason ?? "not confirmed"
+  await k.updatePurchaseOrders({ id: po.id, status: "rejected" })
+  log.status(po.distributor_id, "failed")
+  log.result.reject_reasons = { ...(log.result.reject_reasons as Record<string, string> | undefined), [po.id]: reason }
+  await audit(c, "distributor", "po.rejected", po.id, { run_id: runId, distributor: po.distributor_id, reason: `${po.distributor_id} rejected the order: ${reason}` })
+  await proposeAlternatives(c, log, runId, po, reason)
+  log.flush()
+}
+
+/** After a reject: the same lines from the next-best offer of another approved distributor, mandate-checked. The owner approves before anything is sent. */
+async function proposeAlternatives(c: MedusaContainer, log: RunLog, runId: string, po: PoRow, reason: string) {
+  const k = kirana(c)
+  const settings = await getRestockSettings(c)
+  const { mandate } = settings
+  const name = log.distributors.find((d) => d.id === po.distributor_id)?.name ?? po.distributor_id
+  const rejected = new Set((await k.listPurchaseOrders({ run_id: runId, status: "rejected" })).map((p) => p.distributor_id))
+  const run = await k.retrieveRestockRun(runId)
+  const items = (run.items ?? []) as RestockItem[]
+  const lines = po.lines as PoLineRow[]
+  const offers = ((log.result.offers as Offer[] | undefined) ?? []).filter((o) => mandate.distributors.includes(o.distributor_id) && !rejected.has(o.distributor_id))
+  const want = items.filter((i) => lines.some((l) => l.sku === i.sku))
+  const { decisions } = decide(want, offers, settings.reorderDays)
+  const by = new Map<string, Decision[]>()
+  for (const d of decisions) by.set(d.distributor_id, [...(by.get(d.distributor_id) ?? []), d])
+  const placed = await weekPlaced(c, mandate.periodDays)
+  const alternatives: Alternative[] = []
+  for (const [distributor_id, ds] of by) {
+    const total = ds.reduce((n, d) => n + d.line_total, 0)
+    if (!checkMandate(mandate, [distributor_id], total, placed).ok) continue
+    alternatives.push({
+      for_po_id: po.id,
+      distributor_id,
+      distributor_name: ds[0].distributor_name,
+      lines: ds.map((d) => ({ variant_id: d.variant_id, sku: d.sku, title: d.title, qty: d.qty, free_qty: d.free_qty, unit_price: d.unit_price, unit: d.unit })),
+      total,
+      delivery_days: Math.max(...ds.map((d) => d.delivery_days)),
+      terms: ds[0].terms,
+    })
+  }
+  log.result.alternatives = [...((log.result.alternatives as Alternative[] | undefined) ?? []), ...alternatives]
+  log.say(
+    po.distributor_id,
+    "merchant",
+    alternatives.length
+      ? `${name} rejected the order: ${reason}. Proposed instead: ${alternatives.map((a) => `${a.distributor_name} ${rupees(a.total)}`).join(", ")}. Waiting for the owner to approve.`
+      : `${name} rejected the order: ${reason}. No other approved distributor can supply those lines within the mandate.`
+  )
+  await audit(c, "procurement", "alternative.proposed", po.id, { run_id: runId, alternatives: alternatives.map((a) => ({ distributor: a.distributor_id, total: a.total })), reason: `${name} rejected: ${reason}` })
+}
+
+/**
+ * Approve a run: stamp it, re-check the mandate per order, send each `order` over A2A. A PO is `placed` on `confirmed`,
+ * `awaiting_distributor` while that distributor's person decides. A run that is already placed but holds proposed
+ * alternatives (after a reject) places those instead; nothing is ever re-ordered without this call.
+ */
 export async function placeRun(c: MedusaContainer, runId: string, via: string) {
   const k = kirana(c)
   const run = await k.retrieveRestockRun(runId)
-  if (run.status !== "awaiting_approval") throw new RunStateError(`Run is ${run.status}, not awaiting approval`)
-  const { mandate } = await getRestockSettings(c)
-  const fx = merchantFixture()
   const log = await RunLog.load(c, runId)
-  await k.updateRestockRuns({ id: runId, approved_at: new Date() })
+  const alternatives = (log.result.alternatives as Alternative[] | undefined) ?? []
+  if (run.status !== "awaiting_approval" && !(run.status === "placed" && alternatives.length)) throw new RunStateError(`Run is ${run.status}, not awaiting approval`)
+  const { mandate } = await getRestockSettings(c)
   await audit(c, "procurement", "approval.given", runId, { via, reason: `owner approved by ${via}` })
-  const proposed = await k.listPurchaseOrders({ run_id: runId, status: "proposed" })
-  for (const po of proposed) {
+  let pos: PoRow[]
+  if (run.status === "awaiting_approval") {
+    await k.updateRestockRuns({ id: runId, approved_at: new Date() })
+    pos = await k.listPurchaseOrders({ run_id: runId, status: "proposed" })
+  } else {
+    log.result.alternatives = []
+    pos = await k.createPurchaseOrders(
+      alternatives.map((a) => ({
+        run_id: runId,
+        distributor_id: a.distributor_id,
+        lines: json(a.lines),
+        total: a.total,
+        delivery_date: plusDays(run.created_at as Date, a.delivery_days),
+        payment_terms: a.terms,
+        status: "proposed" as const,
+      }))
+    )
+  }
+  for (const po of pos) {
     const check = checkMandate(mandate, [po.distributor_id], Number(po.total), await weekPlaced(c, mandate.periodDays))
     if (!check.ok) throw new MandateError(check)
-    const lines = (po.lines as unknown as { sku: string; title?: string; qty: number; unit_price: number; free_qty?: number }[]).map((l) => ({ sku: l.sku, qty: l.qty, unit_price: l.unit_price, free_qty: l.free_qty }))
-    const text = `Order ${po.id}: ${lines.map((l) => `${l.sku} x${l.qty}`).join(", ")}, total ${rupees(Number(po.total))}.`
-    log.say(po.distributor_id, "merchant", text)
-    try {
-      const agent = await connect(po.distributor_id)
-      const task = await send(agent, runId, { skill: "order", po_id: po.id, lines, total: Number(po.total), delivery_date: (po.delivery_date as Date).toISOString() }, text, fx.llmTimeoutSec + fx.waitMarginSec)
-      const reply = resultData<{ status: string; order_ref?: string; reason?: string }>(task)
-      log.say(po.distributor_id, "distributor", resultText(task) ?? reply?.status ?? "no answer")
-      if (reply?.status !== "confirmed") throw new Error(reply?.reason ?? "not confirmed")
-      await k.updatePurchaseOrders({ id: po.id, status: "placed" })
-      log.status(po.distributor_id, "ordered")
-      await audit(c, "procurement", "po.created", po.id, {
-        run_id: runId,
-        distributor: po.distributor_id,
-        order_ref: reply.order_ref,
-        total: Number(po.total),
-        reason: `PO ${rupees(Number(po.total))} placed with ${po.distributor_id}`,
-      })
-    } catch (err) {
-      await log.idle()
-      throw new OrderError(`${po.distributor_id} did not confirm the order: ${errText(err)}`)
-    }
+    await sendOrder(c, log, runId, po)
   }
+  log.flush()
   await log.idle()
   await k.updateRestockRuns({ id: runId, status: "placed" })
 }
@@ -397,7 +463,8 @@ export async function runView(c: MedusaContainer, runId: string) {
     scheme: q.scheme,
   }))
   const pos = await k.listPurchaseOrders({ run_id: runId }, { order: { created_at: "ASC" } })
-  const { thread, distributors, ...result } = (run.decisions ?? {}) as Record<string, unknown>
+  const { thread, distributors, offers: _offers, alternatives, reject_reasons, ...result } = (run.decisions ?? {}) as Record<string, unknown>
+  const reasons = (reject_reasons ?? {}) as Record<string, string>
   return {
     run_id: run.id,
     status: run.status,
@@ -410,6 +477,7 @@ export async function runView(c: MedusaContainer, runId: string) {
     summary_text: run.summary_text,
     summary_speech: run.summary_speech,
     quotes,
+    alternatives: ((alternatives ?? []) as Alternative[]).map(({ delivery_days: _d, terms: _t, ...a }) => a),
     purchase_orders: pos.map((p) => ({
       id: p.id,
       distributor_id: p.distributor_id,
@@ -418,6 +486,7 @@ export async function runView(c: MedusaContainer, runId: string) {
       delivery_date: p.delivery_date,
       payment_terms: p.payment_terms,
       status: p.status,
+      reject_reason: reasons[p.id] ?? null,
     })),
   }
 }

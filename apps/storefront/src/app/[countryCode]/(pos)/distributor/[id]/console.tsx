@@ -1,64 +1,81 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
-type Offer = { sku: string; unit_price: number; delivery_days: number; scheme?: string; kind: string }
-type Task = { id: string; context_id: string; state: string; draft: Offer[]; deadline_at?: string }
+import "../../merchant/merchant.css"
+
+type Line = { context_id: string; from: "merchant" | "distributor" | "you" | "agent"; text: string; at: string }
+type OrderTask = { id: string; state: string; po?: { po_id: string; total: number; delivery_date: string; lines: { sku: string; qty: number; unit_price: number; free_qty?: number }[] } }
 type Console = {
-  distributor: { id: string; name: string; kind: string; terms: string; approval: { requiresApproval: boolean; approvalTimeoutSec: number } }
-  tasks: Task[]
-  thread: Array<{ context_id: string; from: "merchant" | "distributor"; text: string; at: string }>
-  orders: Array<{ order_ref: string; po_id: string; total: number; delivery_date: string; lines: Array<{ sku: string; qty: number; unit_price: number; free_qty?: number }> }>
+  distributor: { id: string; name: string; kind: string; terms: string; poNeedsApproval: boolean }
+  context_id: string | null
+  tasks: OrderTask[]
+  thread: Line[]
+  orders: { order_ref: string; total: number }[]
 }
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`
 
-const ApproveCard = ({ id, task, onDone }: { id: string; task: Task; onDone: () => void }) => {
-  const [offers, setOffers] = useState(task.draft)
+const post = (id: string, body: Record<string, unknown>) =>
+  fetch(`/api/distributor/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+
+const PoCard = ({ id, task, onDone }: { id: string; task: OrderTask; onDone: () => void }) => {
+  const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
-  const set = (i: number, patch: Partial<Offer>) => setOffers((o) => o.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-  const approve = async () => {
+  const po = task.po
+  const decide = async (approve: boolean) => {
     setBusy(true)
-    await fetch(`/api/distributor/${id}`, { method: "POST", body: JSON.stringify({ task_id: task.id, offers }) })
+    await post(id, { action: "order", task_id: task.id, approve, reason })
+    setBusy(false)
     onDone()
   }
   return (
-    <section className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4">
-      <h2 className="font-semibold">Drafted quote waiting for you</h2>
-      {task.deadline_at ? (
-        <p className="mb-2 text-xs text-gray-600">
-          If you do not answer by {new Date(task.deadline_at).toLocaleTimeString()}, the agent sends its own quote.
-        </p>
-      ) : null}
-      {offers.map((o, i) => (
-        <div key={`${o.sku}-${i}`} className="mb-2 rounded bg-white p-2 text-sm">
-          <div className="mb-1 font-medium">{o.sku}</div>
-          <div className="flex gap-2">
-            <label className="flex-1 text-xs">
-              Price
-              <input type="number" className="w-full rounded border p-1" value={o.unit_price} onChange={(e) => set(i, { unit_price: Number(e.target.value) })} />
-            </label>
-            <label className="flex-1 text-xs">
-              Days
-              <input type="number" className="w-full rounded border p-1" value={o.delivery_days} onChange={(e) => set(i, { delivery_days: Number(e.target.value) })} />
-            </label>
-            <label className="flex-1 text-xs">
-              Scheme
-              <input className="w-full rounded border p-1" value={o.scheme ?? ""} onChange={(e) => set(i, { scheme: e.target.value })} />
-            </label>
+    <div className="card wait">
+      <span className="lbl">Purchase order to approve</span>
+      <div className="items">
+        {po?.lines.map((l) => (
+          <div className="it" key={l.sku}>
+            <div>
+              <b>{l.sku}</b>
+              <small>
+                {l.qty}
+                {l.free_qty ? ` (+${l.free_qty} free)` : ""} at {inr(l.unit_price)}
+              </small>
+            </div>
+            <span className="amt">{inr(l.qty * l.unit_price)}</span>
           </div>
-        </div>
-      ))}
-      <button disabled={busy} onClick={approve} className="mt-2 w-full rounded bg-green-700 py-2 font-semibold text-white disabled:opacity-50">
-        Approve and send
-      </button>
-    </section>
+        ))}
+      </div>
+      <div className="tot">
+        <span>TOTAL</span>
+        <span className="big">{inr(po?.total ?? 0)}</span>
+      </div>
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Reason, needed to reject"
+        aria-label="Reason for rejecting"
+        style={{ height: 38, border: "1px solid var(--line2)", borderRadius: 9, padding: "0 10px", font: "inherit" }}
+      />
+      <div className="btns">
+        <button className="btn go" disabled={busy} onClick={() => void decide(true)}>
+          Approve
+        </button>
+        <button className="btn" disabled={busy || !reason.trim()} onClick={() => void decide(false)}>
+          Reject
+        </button>
+      </div>
+    </div>
   )
 }
 
 export const DistributorConsole = ({ id }: { id: string }) => {
   const [data, setData] = useState<Console | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [text, setText] = useState("")
+  const [to, setTo] = useState<"agent" | "merchant">("agent")
+  const [sending, setSending] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/distributor/${id}`, { cache: "no-store" }).catch(() => null)
@@ -74,55 +91,78 @@ export const DistributorConsole = ({ id }: { id: string }) => {
     return () => clearInterval(t)
   }, [load])
 
+  const lines = data?.thread.length ?? 0
+  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [lines])
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!text.trim() || sending) return
+    setSending(true)
+    const res = await post(id, { action: "chat", text, to })
+    setSending(false)
+    if (res.ok) setText("")
+    else setError(((await res.json().catch(() => ({}))) as { message?: string }).message ?? "Could not send.")
+    void load()
+  }
+
   if (!data) return <p className="mt-10 text-center text-gray-600">{error ?? "Loading…"}</p>
+  const d = data.distributor
   const waiting = data.tasks.filter((t) => t.state === "waiting_approval")
+  const label = (l: Line) => (l.from === "merchant" ? "Murugan Stores" : l.from === "you" ? "You" : l.from === "agent" ? "Your agent" : `${d.name} agent`)
   return (
-    <div className="mx-auto min-h-screen max-w-md space-y-4 bg-white p-4">
-      <header>
-        <h1 className="text-xl font-semibold">{data.distributor.name}</h1>
-        <p className="text-sm text-gray-600">
-          {data.distributor.kind === "local" ? "Local distributor" : "Wholesaler"} · {data.distributor.terms}
-        </p>
-      </header>
-      {waiting.map((t) => (
-        <ApproveCard key={t.id} id={id} task={t} onDone={() => void load()} />
-      ))}
-      <section>
-        <h2 className="mb-1 font-semibold">Thread</h2>
-        {data.thread.length ? (
-          <ul className="space-y-1 text-sm">
+    <div className="mc mobile">
+      <div className="mhead">
+        <div className="cav" aria-hidden="true">
+          {d.name[0]}
+        </div>
+        <div>
+          <b>{d.name}</b>
+          <small>
+            {d.kind === "local" ? "Local distributor" : "Wholesaler"} · {d.terms}
+            {data.context_id ? ` · run ${data.context_id.slice(-6)}` : ""}
+          </small>
+        </div>
+      </div>
+      <div className="app">
+        <main className="chatpane">
+          <div className="ct" aria-live="polite">
+            {!data.context_id && <div className="pm ag">No restock run yet. Murugan Stores will message you when it starts one.</div>}
             {data.thread.map((l, i) => (
-              <li key={i} className={`rounded p-2 ${l.from === "merchant" ? "bg-gray-100" : "bg-blue-50"}`}>
-                <span className="text-xs text-gray-500">
-                  {l.from === "merchant" ? "Murugan Stores" : data.distributor.name} · {new Date(l.at).toLocaleTimeString()}
-                </span>
-                <div>{l.text}</div>
-              </li>
+              <div key={i} className={`pm ${l.from === "merchant" || l.from === "agent" ? "ag" : "me"}`}>
+                <div className="lbl" style={{ color: "inherit", opacity: 0.7 }}>
+                  {label(l)}
+                </div>
+                {l.text}
+              </div>
             ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500">No messages yet.</p>
-        )}
-      </section>
-      <section>
-        <h2 className="mb-1 font-semibold">Orders received</h2>
-        {data.orders.length ? (
-          <ul className="space-y-1 text-sm">
+            {waiting.map((t) => (
+              <PoCard key={t.id} id={id} task={t} onDone={() => void load()} />
+            ))}
             {data.orders.map((o) => (
-              <li key={o.order_ref} className="rounded border p-2">
-                <div className="font-medium">
-                  {o.order_ref} · {inr(o.total)}
-                </div>
-                <div className="text-xs text-gray-600">
-                  {o.lines.map((l) => `${l.sku} x${l.qty}${l.free_qty ? ` (+${l.free_qty} free)` : ""} @ ${inr(l.unit_price)}`).join("; ")}
-                </div>
-              </li>
+              <div className="ev ok" key={o.order_ref}>
+                Order {o.order_ref} confirmed · {inr(o.total)}
+              </div>
             ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500">No orders yet.</p>
-        )}
-      </section>
+            <div ref={end} />
+          </div>
+          {error && <p className="sub" style={{ color: "var(--bad)", padding: "0 20px" }}>{error}</p>}
+          <div className="composer">
+            <form onSubmit={(e) => void send(e)}>
+              <label htmlFor="dinp" className="sr">
+                Message
+              </label>
+              <input id="dinp" value={text} onChange={(e) => setText(e.target.value)} placeholder={to === "agent" ? "Ask your agent, or change a price or delivery day" : "Message to Murugan Stores"} autoComplete="off" />
+              <select value={to} onChange={(e) => setTo(e.target.value as "agent" | "merchant")} aria-label="Send to" style={{ border: "none", background: "transparent", font: "inherit", color: "var(--accent)" }}>
+                <option value="agent">My agent</option>
+                <option value="merchant">Send to Murugan Stores</option>
+              </select>
+              <button type="submit" disabled={sending || !data.context_id} aria-label="Send">
+                ➤
+              </button>
+            </form>
+          </div>
+        </main>
+      </div>
     </div>
   )
 }
