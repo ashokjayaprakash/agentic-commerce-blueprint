@@ -14,6 +14,13 @@
 | `tester` | Sonnet | Runs the task's verification items on the happy path; reports, doesn't fix product code |
 | `code-reviewer` | Opus | Reviews each phase's diff against this plan and the TRD at the gate |
 
+### 0.1a Testing cadence (user direction, 2026-11-15)
+
+- **Per task and per gate:** quick sanity only: `scripts/act smoke` (V3-V10) on the task's slot, plus `scripts/act test`
+  when backend code changed. No browser flows, no extra checks.
+- **Once, at the end (E1):** the full checklist V1-V20, including V11-V14 (browser purchase and return, PDA, spend).
+- The "Done when" lines below describe intent; until E1, satisfy them with the quick sanity above.
+
 ### 0.2 Conventions
 
 - **Branch = task.** `task/<ID>-<slug>`, e.g. `task/B3-currency-from-region`. The ledger groups cost and time by branch.
