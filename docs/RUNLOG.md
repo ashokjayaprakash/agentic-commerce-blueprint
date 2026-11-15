@@ -372,3 +372,11 @@ Models that worked: LLM `sarvam-105b-conversations` (base `https://api.sarvam.ai
 Event-loop block: `mergeFrames` in the Gemma STT took 1829 ms for a 10 s clip of 10 ms frames (measured); replaced by a one-pass Int16 concat, 0.1 ms. Sarvam stage does not use that path; no "event loop blocked" warnings seen with it.
 Check (slot 2, STORYLINE=kirana-inr, VOICE_STAGE=sarvam, probe client): typed atta -> check_stock out, reply offers Pillsbury 265, Bulbul audio published (~4.4 s for the reply); Tamil clip ("ஆசீர்வாத் ஆட்டா 5 kg இருக்கா?") -> same tool result; Tanglish clip heard as "Asha விட்டா 5 kg இருக்க", still resolved to the atta out line; oil -> 180/195/170 read out; Aamaa, "1", "Bill pannu" -> total 445. Latency from release/send: STT final ~0.82 s, tool call 0.2-1.0 s (LLM ttfb 0.1-0.9 s), first Bulbul audio ~1.0-1.9 s, TTS ttfb ~0.2 s. `act check` at baseline.
 Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run` (act-run sources the file after); set it in that file to switch stage. Bulbul pronunciation of the Latin Tanglish was not judged by ear, so no `{display, speech}` split added (G13). Early probe runs hit the main checkout's livekit (default URL) by mistake; harmless text turns.
+
+## G0 — A2A plan + restock settings module (2026-11-15)
+
+- Changed: `docs/kirana-trd.md` (section 16), `TASKS.md` (Phase G, status), `docs/decisions.md`,
+  `docs/extensions/a2a.md`, `packages/core/src/storyline.ts` (restock `trendBandPct`, `negotiation`,
+  `mandate.periodDays`), `storylines/kirana-inr/storyline.json`, new `apps/backend/src/lib/restock/settings.ts`.
+- Checks: backend `tsc` clean apart from the known baseline errors.
+- Open: callers still read `storyline.restock` directly; G3 (lane 1) moves them to `getRestockSettings`.

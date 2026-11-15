@@ -391,6 +391,77 @@ Tanglish badly.
 
 ---
 
+## Phase G — A2A distributors, merchant console, spending limit in Medusa (hackathon)
+
+Design: [`docs/kirana-trd.md`](docs/kirana-trd.md) section 16. **Hackathon mode:** working feature first, improve
+after. Checks are one happy-path pass per task (`act smoke` + the task's **Check**); no new test suites. Two lanes in
+worktrees; Lane 1 owns everything under `apps/backend/src/lib/restock/`, `apps/backend/src/lib/kirana/`,
+`apps/supplier-agent/`, `scripts/act-run`, the distributor fixtures and the distributor page; Lane 2 owns only new
+files plus the admin Restock page and the merchant page. Settings come only from `getRestockSettings(c)`
+(`lib/restock/settings.ts`, done in G0).
+
+```text
+G0 done → [ Lane 1: G1 → G2 → G3 → G4 | Lane 2: G5 → G6 ] → G7 → Gate G
+```
+
+### G1 — Distributor data · 0.25 d · lane 1
+
+TRD 16.1. Replace `fixtures/distributors.json` with `fixtures/distributors/sri-balaji.json` and
+`chennai-wholesale.json`: name, kind (`local` / `wholesale`), persona, terms, credit days, approval (`requiresApproval`,
+`approvalTimeoutSec`), and per sku: price (`listPrice`), delivery days, stock, `floorPrice`, scheme; Chennai adds
+truck price/days and the upsell. Sri Balaji's prices sit above Chennai's list price for every item, delivery 1 day.
+No `scripted` block. Update `lib/restock/fixtures.ts` to load the folder.
+**Check:** `act seed` on the slot; both files load.
+
+### G2 — Distributor agent service (A2A) · 0.5 d · lane 1
+
+TRD 16.2. `apps/supplier-agent` (TypeScript, `@a2a-js/sdk` 1.3.0, Express, OpenAI SDK pointed at Sarvam):
+agent card, `quote` / `counter` / `order`, language model pricing clamped to `[floor, list]`, `input-required` for
+Sri Balaji until approved or timed out, console API, `x-agent-key`. `act run suppliers` (and in `all`) on slot ports,
+printing one service line each, exporting `SUPPLIER_AGENT_URLS`. Env names in `apps/supplier-agent/.env.template`.
+**Check:** both agent cards load; a `quote` message to Chennai returns offers; to Sri Balaji it waits, then approve
+via `/console/tasks/:id/approve` completes it.
+
+### G3 — Merchant side over A2A · 0.5 d · lane 1
+
+TRD 16.3. Restock engine as A2A client; language-model bargaining within `restock.negotiation`; `order` after
+approval; POs placed on `confirmed`. Use `getRestockSettings(c)` everywhere (mandate, reorder days, `periodDays`
+window, `trendBandPct` in `priceTrend`). Delete `negotiate.ts`, `api/distributors/a|b`, the auto-reply and `a_token`
+use; `runView` per 16.3 (`distributors`, `thread`). Summary speech phrases from the storyline. Reset calls each
+agent's `/console/reset`. Counter page: remove the A auto-reply switch.
+**Check:** reset → `POST /merchant/restock` → run reaches `awaiting_approval` with offers from both agents (approve
+Sri Balaji's quote via his console API) → approve → two POs `placed`.
+
+### G4 — Distributor console · 0.25 d · lane 1
+
+TRD 16.4. `/(pos)/distributor/[id]` replaces `/distributor/[token]`: thread, approve/edit card (Sri Balaji),
+orders received; polls the agent's `/console`.
+**Check:** one browser pass: run restock → approve Sri Balaji's quote on his page → order appears there after approval.
+
+### G5 — Merchant console · 0.5 d · lane 2
+
+TRD 16.4. `/(pos)/merchant` from the `merchant-agent.html` layout (copy only what the port needs), `GET
+/merchant/summary` (sales today and bills from today's POS orders, missed asks from `lost_sale` in the period, items
+at or under reorder days, open approvals, period spend vs limit from `getRestockSettings`). Reads the run from
+`GET /merchant/restock/:runId`; uses `thread` and `distributors` when present, else falls back to `quotes`. Approve
+calls `POST /merchant/restock/:runId/approve`. Live counter events from `GET /merchant/audit?since=`.
+**Check:** one browser pass: brief shows numbers → Run restock check → panel fills → Approve → orders placed.
+
+### G6 — Spending limit in Medusa Admin · 0.25 d · lane 2
+
+TRD 16.4. `GET/POST /admin/restock/settings` with `getRestockSettings` / `saveRestockSettings`; a Settings section on
+the admin Restock page (`@medusajs/ui` inputs; approved distributors as checkboxes from the storyline list).
+**Check:** change the limit in Admin → `GET /admin/restock/settings` and `/merchant/summary` show the new value.
+
+### G7 — Demo run · 0.25 d · solo
+
+Merge both lanes; G-V1 to G-V6 (TRD 16.5) in the browser; `boot-and-test` and `storylines/kirana-inr/smoke.md` updated
+for the new flow. Counter "Play demo" stays, labelled as the presenter's player.
+
+**Gate G.** `code-reviewer` on Phase F + G (absorbs Gate F), light: blockers only.
+
+---
+
 ## 5. Verification checklist
 
 All happy path. Use the active slot's ports (slot 0: backend 9000, storefront 8000). `PK` = the storefront publishable
@@ -457,5 +528,14 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | F5 | Soundbox counter page | voice | done | aca0c79 | typed UC1–UC3 → ₹445 paid, GW 13→12; worker fixes: update_cart line ids, qty guard |
 | F6 | Restock engine, distributors, admin page | BE | done | e0834b4 | PRD totals match (₹2,550 + ₹10,260 = ₹12,810, saving ₹360); kirana caps.json |
 | F7 | Demo run, fallbacks | solo | done | f7240f3 | one typed run K-V1–K-V7 + Play demo pass; spoken-turn fix; K-V8 ×3 after F8 |
-| Gate F | Phase F review | solo | todo | | |
+| Gate F | Phase F review | solo | merged into Gate G | | |
 | F8 | Stage 2: Sarvam | solo | done | 2afc4a9 | sarvam-105b-conversations + saaras:v3 + bulbul:v3/kavitha (v4 not in plugin 1.10); ~2 s to first audio; STT mergeFrames fix |
+| G0 | A2A plan + restock settings module | solo | done | | TRD 16; `lib/restock/settings.ts` |
+| G1 | Distributor data | 1 | todo | | |
+| G2 | Distributor agent service (A2A) | 1 | todo | | |
+| G3 | Merchant side over A2A | 1 | todo | | |
+| G4 | Distributor console | 1 | todo | | |
+| G5 | Merchant console | 2 | todo | | |
+| G6 | Spending limit in Medusa Admin | 2 | todo | | |
+| G7 | Demo run | solo | todo | | |
+| Gate G | Phase F + G review (light) | solo | todo | | |

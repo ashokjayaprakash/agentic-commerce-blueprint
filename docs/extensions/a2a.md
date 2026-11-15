@@ -13,3 +13,11 @@ Open questions:
 - Authentication between agents: web-bot-auth vs OAuth; key rotation.
 - Sync request/response vs long-running tasks and streaming; where task state lives.
 - Whether tools are also exposed via MCP (apps/mcp) or only via A2A.
+
+## Answers (Phase G, 2026-11-15)
+
+- Spec: A2A 0.3 via `@a2a-js/sdk` 1.3.0 (TypeScript). Agent card at `/.well-known/agent-card.json`.
+- Auth: shared key header `x-agent-key` for the prototype; web-bot-auth later.
+- Sync vs long-running: tasks; a quote that needs a person's approval sits in `input-required`.
+- Task state lives in the agent process (memory) for the prototype. MCP exposure: not now.
+- First use: distributor agents in the `kirana-inr` storyline, see `docs/kirana-trd.md` section 16.

@@ -529,3 +529,77 @@ Community review, 2026-11-15: [Medusa POS recipe](https://docs.medusajs.com/reso
 [LiveKit OpenAI-compatible LLMs](https://docs.livekit.io/agents/models/llm/openai-compatible-llms/) ·
 [Sarvam SDKs](https://docs.sarvam.ai/api/getting-started/sdks) ·
 [Bulbul v4 Flash](https://www.sarvam.ai/blogs/bulbul-v4-flash/)
+
+## 16. Phase G: A2A distributors, merchant console, spending limit in Medusa (2026-11-15)
+
+User direction: **no mocks, no hardcoding; both distributors are A2A agents.** This section replaces K8 (deterministic
+B), the `scripted` A prices and auto-reply (9.3), the B routes and rules (9.3–9.4), and the fixed-total checks K-V4 to
+K-V6. Hackathon scope: get the feature working end to end on the happy path first, improve after.
+
+### 16.1 Parties
+
+| Party | What it is | Talks over |
+| --- | --- | --- |
+| Murugan Stores (retailer) | Merchant agent = restock engine in the backend (A2A client, language model for bargaining, rules + mandate in code) | A2A to each distributor; merchant console and Soundbox for the owner |
+| Sri Balaji Traders | **Local distributor**: above wholesale prices, next-day delivery, small quantities, 15 days credit. Its agent drafts every quote; the person approves or edits it on the phone console. No answer within `approvalTimeoutSec` → the agent sends the quote under his own pricing data | A2A server |
+| Chennai Wholesale | **Wholesaler**: wholesale list prices, slower delivery, truck price when the buyer can wait, a floor price, a bulk upsell. Fully autonomous agent | A2A server |
+
+All prices, stock, floors, terms, schemes, delivery days, persona and timeouts live in
+`storylines/kirana-inr/fixtures/distributors/<id>.json` (one file per distributor). Code holds no prices.
+
+### 16.2 Distributor agent service (`apps/supplier-agent`, template)
+
+- TypeScript, `@a2a-js/sdk` 1.3.0 (A2A spec 0.3), Express. One process per distributor: `DISTRIBUTOR=<id>` picks its
+  data file; port `7100 + 10·slot + index` (index = position in the storyline's distributor list). `act run suppliers`
+  starts them all (also part of `act run all`) and exports
+  `SUPPLIER_AGENT_URLS="<id>=http://localhost:<port>,..."` to the backend.
+- Agent card at `/.well-known/agent-card.json`, skills `quote`, `counter`, `order`.
+- Messages carry one `DataPart` (the structured body below) and one `TextPart` (the human-readable line shown in the
+  consoles). `contextId` = restock run id.
+  - `quote` in: `{items:[{sku,title,qty,unit,needByDays}]}` → artifact `{offers:[{sku,unit_price,delivery_days,scheme?,credit_days,terms,kind:"list"|"truck"|"quote"}], upsell?:{sku,qty,unit_price}}`
+  - `counter` in: `{sku,price,round}` → `{status:"accepted"|"countered",unit_price,delivery_days}`
+  - `order` in: `{po_id,lines:[{sku,qty,unit_price,free_qty?}],total,delivery_date}` → `{order_ref,status:"confirmed"}`
+- Pricing and counters come from a language model (OpenAI-compatible: Sarvam by default, env
+  `SUPPLIER_LLM_BASE_URL`, `SUPPLIER_LLM_MODEL`, `SARVAM_API_KEY`), prompted with the distributor's persona and data.
+  Code clamps every price to `[floorPrice, listPrice]` and refuses items it does not stock.
+- Human approval (Sri Balaji): the `quote` task goes to `input-required` until the console approves, then completes.
+- Console API on the same port: `GET /console` (tasks, thread lines, orders), `POST /console/tasks/:id/approve`
+  `{offers?}`, `POST /console/reset`. State in memory (reset clears it).
+- Auth between agents: a shared key header `x-agent-key` from env `SUPPLIER_AGENT_KEY` (prototype; web-bot-auth later).
+
+### 16.3 Merchant side (backend `lib/restock/`)
+
+- Discovers distributors from `SUPPLIER_AGENT_URLS` filtered by the mandate's approved list; reads each agent card.
+- Sends `quote` to all in parallel; bargains on counterable offers with a language model (env `MERCHANT_LLM_*`, same
+  Sarvam defaults) within `restock.negotiation` (`maxRounds`, `openingDiscountPct`); `decide` and the mandate check
+  stay pure code. After approval sends `order` to each chosen distributor; the PO is `placed` on `confirmed`.
+- Settings come only from `getRestockSettings(c)` (`lib/restock/settings.ts`): storyline defaults, owner edits in
+  Medusa Admin on top (store `metadata.restock`). `periodDays` replaces the fixed 7-day window; `trendBandPct`
+  replaces the fixed ±2%.
+- Summary speech: phrases from the storyline (`voice` words), no Tanglish strings in code.
+- `runView` drops `a_token`, `auto_reply_a`, `distributor_a_*`; adds `distributors:[{id,name,kind,console_url,status}]`
+  and `thread:[{distributor_id,from:"merchant"|"distributor",text,at}]`.
+- Reset (`POST /merchant/demo/reset`) also calls each agent's `/console/reset`.
+
+### 16.4 Screens
+
+- **Distributor console** `/(pos)/distributor/[id]` (storefront): the agent's thread, Sri Balaji's approve/edit card,
+  orders received. Replaces `/distributor/[token]`.
+- **Merchant console** `/(pos)/merchant` (storefront), layout from the `merchant-agent.html` sample: brief (sales today,
+  bills, missed asks, items needing restock) from new `GET /merchant/summary`; Run restock check; negotiation panel
+  (thread per distributor); best offer per item with reasons; approval card with the spending-limit bar; audit log;
+  live counter events by polling `GET /merchant/audit?since=`. Chat box understands "restock" and "approve" only.
+- **Spending limit in Medusa Admin**: a Settings section on the Restock admin page (`apps/backend/src/admin/routes/restock`)
+  with spending limit, period days, approval threshold, approved distributors, reorder days, max rounds, opening
+  discount, trend band. Routes `GET/POST /admin/restock/settings` → `getRestockSettings` / `saveRestockSettings`.
+
+### 16.5 Checks (replace K-V3 to K-V6; happy path)
+
+| Check | Expected |
+| --- | --- |
+| G-V1 Agents up | both agent cards load; `act run suppliers` prints one line each |
+| G-V2 Restock run | both agents quote over A2A; Sri Balaji's quote waits for approval on his console (or times out and sends) |
+| G-V3 Decisions | out-of-stock items go to the fastest offer; every price ≥ that distributor's floor; total ≤ spending limit |
+| G-V4 Approve | merchant console Approve → `order` sent → each distributor confirms → POs `placed`, shown on both consoles |
+| G-V5 Limit from Admin | lower the spending limit in Medusa Admin → the next run's limit bar and mandate check use it |
+| G-V6 Repeat | G-V2 to G-V4 three times with a reset between runs |
