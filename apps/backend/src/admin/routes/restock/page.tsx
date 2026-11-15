@@ -1,5 +1,5 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { Badge, Button, Container, Heading, Switch, Table, Text } from "@medusajs/ui"
+import { Badge, Button, Checkbox, Container, Heading, Input, Label, Switch, Table, Text } from "@medusajs/ui"
 import { useCallback, useEffect, useState } from "react"
 
 type Forecast = { sku: string; title: string; available: number; avgDailySales: number; daysLeft: number | null; trend: string; lostSalesWeek: number }
@@ -40,6 +40,82 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...init })
   if (!res.ok) throw new Error(`${path}: ${res.status}`)
   return (await res.json()) as T
+}
+
+type Settings = {
+  reorderDays: number
+  trendBandPct: number
+  negotiation: { maxRounds: number; openingDiscountPct: number }
+  mandate: { weeklyLimit: number; periodDays: number; approvalAbove: number; distributors: string[] }
+}
+type SettingsResponse = { settings: Settings; distributors: { id: string; name: string }[] }
+
+const SettingsSection = () => {
+  const [form, setForm] = useState<Settings | null>(null)
+  const [known, setKnown] = useState<{ id: string; name: string }[]>([])
+  const [msg, setMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    api<SettingsResponse>("/admin/restock/settings")
+      .then((r) => {
+        setForm(r.settings)
+        setKnown(r.distributors)
+      })
+      .catch((e) => setMsg(String(e)))
+  }, [])
+
+  if (!form) return msg ? <Text className="text-ui-fg-error">{msg}</Text> : null
+  const num = (v: string) => Number(v)
+  const setM = (k: keyof Settings["mandate"], v: number) => setForm({ ...form, mandate: { ...form.mandate, [k]: v } })
+  const setN = (k: keyof Settings["negotiation"], v: number) => setForm({ ...form, negotiation: { ...form.negotiation, [k]: v } })
+  const toggle = (id: string, on: boolean) =>
+    setForm({
+      ...form,
+      mandate: { ...form.mandate, distributors: on ? [...form.mandate.distributors, id] : form.mandate.distributors.filter((d) => d !== id) },
+    })
+  const save = async () => {
+    try {
+      const r = await api<{ settings: Settings }>("/admin/restock/settings", { method: "POST", body: JSON.stringify(form) })
+      setForm(r.settings)
+      setMsg("Saved")
+    } catch (e) {
+      setMsg(String(e))
+    }
+  }
+  const field = (label: string, value: number, onChange: (v: number) => void) => (
+    <div className="flex flex-col gap-y-1">
+      <Label size="small">{label}</Label>
+      <Input type="number" value={value} onChange={(e) => onChange(num(e.target.value))} />
+    </div>
+  )
+
+  return (
+    <Container>
+      <Heading level="h2" className="mb-2">Settings</Heading>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {field("Spending limit", form.mandate.weeklyLimit, (v) => setM("weeklyLimit", v))}
+        {field("Period (days)", form.mandate.periodDays, (v) => setM("periodDays", v))}
+        {field("Approval needed above", form.mandate.approvalAbove, (v) => setM("approvalAbove", v))}
+        {field("Reorder days", form.reorderDays, (v) => setForm({ ...form, reorderDays: v }))}
+        {field("Max negotiation rounds", form.negotiation.maxRounds, (v) => setN("maxRounds", v))}
+        {field("Opening discount (%)", form.negotiation.openingDiscountPct, (v) => setN("openingDiscountPct", v))}
+        {field("Trend band (%)", form.trendBandPct, (v) => setForm({ ...form, trendBandPct: v }))}
+      </div>
+      <div className="mt-4 flex flex-col gap-y-2">
+        <Label size="small">Approved distributors</Label>
+        {known.map((d) => (
+          <label key={d.id} className="flex items-center gap-x-2">
+            <Checkbox checked={form.mandate.distributors.includes(d.id)} onCheckedChange={(c) => toggle(d.id, c === true)} />
+            <Text size="small">{d.name}</Text>
+          </label>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-x-3">
+        <Button onClick={save}>Save settings</Button>
+        {msg && <Text size="small" className="text-ui-fg-subtle">{msg}</Text>}
+      </div>
+    </Container>
+  )
 }
 
 const RestockPage = () => {
@@ -110,6 +186,8 @@ const RestockPage = () => {
         </div>
       </Container>
       {error && <Text className="text-ui-fg-error">{error}</Text>}
+
+      <SettingsSection />
 
       <Container>
         <Heading level="h2" className="mb-2">Items</Heading>

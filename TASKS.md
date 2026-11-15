@@ -535,7 +535,7 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | G2 | Distributor agent service (A2A) | 1 | done | 78c9122 | see docs/RUNLOG.md |
 | G3 | Merchant side over A2A | 1 | done | 29bb41b | see docs/RUNLOG.md |
 | G4 | Distributor console | 1 | done | e49039c | see docs/RUNLOG.md |
-| G5 | Merchant console | 2 | todo | | |
-| G6 | Spending limit in Medusa Admin | 2 | todo | | |
+| G5 | Merchant console | 2 | done | 29c6641 | `/merchant` page, `GET /merchant/summary`, `/api/merchant` |
+| G6 | Spending limit in Medusa Admin | 2 | done | ff74f32 | `GET/POST /admin/restock/settings`, Settings section |
 | G7 | Demo run | solo | todo | | |
 | Gate G | Phase F + G review (light) | solo | todo | | |
