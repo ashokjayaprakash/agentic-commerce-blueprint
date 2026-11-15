@@ -250,3 +250,14 @@ backend → http://localhost:9002 · storyline=kirana-inr · slot=2 · branch=ta
 storefront → http://localhost:8002 · storyline=kirana-inr · slot=2 · branch=task/BD-kirana
 backend → http://localhost:9000 · storyline=fashion-eur · slot=0 · branch=main
 storefront → http://localhost:8000 · storyline=fashion-eur · slot=0 · branch=main
+
+### E1 rerun — kirana purchase (after region and slot-URL fixes, commit 0adbeef)
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| seed | partly | India is now the only live region (Europe has deleted_at set); the "removed 1 other region(s)" line was not seen in the output |
+| run all, smoke | pass except V10 | V10 expected |
+| Agent purchase (manual) | FAIL | addToCart still "Variants ... do not have a price"; no order. Not retried with gemma4:26b (backend error, not model) |
+| Persona "tumhara naam kya hai?" | pass | "Mera naam Munna hai. Main Sharma Kirana ka dost helper hoon." |
+
+Cause now: the plugin's create-checkout-session workflow uses `currency_code: input.currency_code || "eur"`, and the cart route reads it from `context.currency`. `apps/storefront/src/lib/ai/tools.ts` addToCart (`/ucp/carts`, ~line 399) sends only `address_country`. Verified by curl: POST /ucp/carts with `context: {currency: "inr", address_country: "in"}` succeeds on the fixed DB. Fix: add `currency: storyline.region.currencyCode` to that context (and likewise anywhere else a cart/checkout is created). Purchase, order id and INR total remain unverified.
