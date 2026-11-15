@@ -346,7 +346,7 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | A3 | Hooks + shared settings | solo | done | 43c02ae | verify settings keys; then H2 |
 | A4 | Claude setup in repo | solo | done | f5f6622 | |
 | A5 | Factory ledger | solo | done | 0c7d30a | verify prices |
-| AF | Phase A review fixes | solo | done | 7e4d408 | |
+| AF | Phase A review fixes | solo | done | a6be4dc | |
 | Gate A | Harness gate | solo | done | 2b7dcd7 | |
 | B1 | Storyline loader | solo | todo | | |
 | B2 | Brand + persona | 1 | todo | | |
