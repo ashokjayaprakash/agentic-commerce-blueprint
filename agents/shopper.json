@@ -1,0 +1,9 @@
+{
+  "id": "shopper",
+  "name": "Shopping agent",
+  "kind": "internal",
+  "role": "shopper",
+  "channels": ["web-chat"],
+  "principal": "first-party-key",
+  "status": "active"
+}

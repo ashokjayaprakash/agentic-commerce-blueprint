@@ -1,0 +1,10 @@
+{
+  "id": "supplier-3p",
+  "name": "Third-party supplier agent",
+  "kind": "external",
+  "role": "supplier",
+  "channels": ["a2a"],
+  "principal": "web-bot-auth",
+  "status": "placeholder",
+  "extension": "docs/extensions/supplier-agent-3p.md"
+}

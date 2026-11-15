@@ -117,6 +117,13 @@ choice, fixtures, smoke steps). `STORYLINE=<name>` picks the active one. Details
    storyline until a second storyline needs it, then moves to the template.
 4. Every placement decision gets one line in `docs/decisions.md`.
 
+## Storylines, agents and extensions
+
+- `storylines/<id>/`: data per use case (manifest, fixtures, smoke steps). Create one with the `new-storyline` skill.
+- `agents/`: agent registry, one JSON per agent (see `agents/README.md`).
+- `docs/extensions/`: design notes for capabilities not built yet (voice, A2A, Paytm, forecasting, procurement, supplier).
+- Use the `template-or-storyline` skill to decide where a change goes; it logs the decision in `docs/decisions.md`.
+
 ## Worktrees and slots
 
 - One worktree per parallel task: `.worktrees/<ID>` on branch `task/<ID>-<slug>` (gitignored). Solo tasks run in the

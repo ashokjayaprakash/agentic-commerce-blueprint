@@ -1,0 +1,9 @@
+{
+  "id": "reference-buyer",
+  "name": "Reference buyer",
+  "kind": "external",
+  "role": "buyer",
+  "channels": ["ucp", "acp"],
+  "principal": "web-bot-auth",
+  "status": "active"
+}

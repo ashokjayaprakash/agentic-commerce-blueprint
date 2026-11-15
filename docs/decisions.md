@@ -17,3 +17,4 @@
 - 2026-11-15: `manual` credential is an unsigned base64 JSON record (amount, currency, expiry, nonce); the system provider is dev-only, so no signing key or new env var.
 - 2026-11-15: `payment: "manual"` forces `stripeConfigured=false` in `medusa-config.ts` (system provider, no Stripe provider/handler) even if a Stripe key is in the env.
 - 2026-11-15: Human checkout hides Stripe for `manual` by filtering `listCartPaymentMethods` to `pp_system_*`; the assistant pay card shows "Place order" (flag `payment` from `/api/assistant/purchase-ready`). Poppy's backend `payment-method` route stays Stripe-only.
+- 2026-11-15: Agent registry is one JSON file per agent in `agents/`, validated by `agentSchema` in `@act/core`; placement: template; reason: it touches trust and protocols and every storyline needs it. Seeding still uses `seed-agent-clients` (wiring deferred).

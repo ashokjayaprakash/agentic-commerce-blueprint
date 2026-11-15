@@ -206,3 +206,12 @@ Changed: new `apps/storefront/src/lib/payment/{index,shared,stripe,manual}.ts`; 
 Checks (slot 1): `act check` backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4); `act smoke` all pass after the merge and again with `payment: "manual"` (backend boots on the system provider, V10 passes, `purchase-ready` reports `payment: manual`); `act test` 21/21.
 
 Open: the eval case `purchase-and-order-status` fails before any payment code on this slot, with both stripe and manual (model never calls planCheckout: searchCatalog "Medusa sweatshirt" returns no products and the first run hit `AI_MissingToolResultsError`). So neither the stripe `ready_for_complete` run nor the manual order creation was verified end to end; the manual credential format accepted by the UCP complete route is untested. Manifest reverted to `stripe`.
+
+## C — Registry, skills, placeholders
+
+2026-11-15. Docs and skills only, no app code.
+
+- `agents/*.json` (shopper, reference-buyer, pda-local, procurement, supplier-3p) and `agents/README.md`; seeding still uses `seed-agent-clients`, wiring deferred.
+- `docs/extensions/`: voice-livekit, a2a, payment-paytm, forecasting-mcp, procurement-agent, supplier-agent-3p.
+- Skills: `.claude/skills/new-storyline`, `.claude/skills/template-or-storyline`; AGENTS.md section added; decision lines in `docs/decisions.md`.
+- Open: `new-storyline` references `storylines/kirana-inr` fixtures, which land with the seeding task; shape described there not yet verified against it.

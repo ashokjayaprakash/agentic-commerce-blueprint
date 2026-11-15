@@ -1,0 +1,10 @@
+{
+  "id": "procurement",
+  "name": "Procurement agent",
+  "kind": "internal",
+  "role": "merchant",
+  "channels": ["mcp"],
+  "principal": "first-party-key",
+  "status": "placeholder",
+  "extension": "docs/extensions/procurement-agent.md"
+}
