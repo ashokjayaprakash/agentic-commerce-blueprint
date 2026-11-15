@@ -458,4 +458,4 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | F6 | Restock engine, distributors, admin page | BE | done | e0834b4 | PRD totals match (₹2,550 + ₹10,260 = ₹12,810, saving ₹360); kirana caps.json |
 | F7 | Demo run, fallbacks | solo | done | f7240f3 | one typed run K-V1–K-V7 + Play demo pass; spoken-turn fix; K-V8 ×3 after F8 |
 | Gate F | Phase F review | solo | todo | | |
-| F8 | Stage 2: Sarvam | solo | doing | | H4 done (key in apps/voice/.env) |
+| F8 | Stage 2: Sarvam | solo | done | 2afc4a9 | sarvam-105b-conversations + saaras:v3 + bulbul:v3/kavitha (v4 not in plugin 1.10); ~2 s to first audio; STT mergeFrames fix |
