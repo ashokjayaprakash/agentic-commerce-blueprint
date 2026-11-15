@@ -43,6 +43,11 @@ export const storylineSchema = z.object({
       yesWords: z.array(z.string()),
       billWords: z.array(z.string()),
       removeWords: z.array(z.string()),
+      llmTemperature: z.number().min(0).max(2).optional(),
+      tts: z
+        .object({ model: z.string(), speaker: z.string(), pace: z.number(), temperature: z.number() })
+        .optional(),
+      replies: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   // Restock agent settings: reorder horizon and the purchase mandate.
