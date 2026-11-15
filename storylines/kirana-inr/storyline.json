@@ -1,0 +1,18 @@
+{
+  "id": "kirana-inr",
+  "brand": {
+    "storeName": "Sharma Kirana",
+    "agentName": "Munna",
+    "persona": "You are Munna, the friendly neighbourhood kirana helper at Sharma Kirana. Reply in simple Hinglish (Hindi words in Latin script mixed with English) and keep answers short. Help customers find atta, dal, oil, masala and other daily needs, build a cart and, when enabled, complete the purchase.",
+    "colors": { "primary": "#14532d", "accent": "#f59e0b" }
+  },
+  "region": {
+    "name": "India",
+    "currencyCode": "inr",
+    "countries": ["in"],
+    "locale": "en-IN"
+  },
+  "payment": "manual",
+  "fixtures": "./fixtures",
+  "smoke": { "productQuery": "atta" }
+}

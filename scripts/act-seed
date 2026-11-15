@@ -12,5 +12,6 @@ for s in better-auth-migrate seed-agent-clients seed-policy-caps; do x $s; done
 if [ "$(code "http://localhost:$BP/health")" != 200 ]; then "$(dirname "$0")/act-run" backend; fi
 i=0; until grep -q '\[Search\] Seeded "product"' "$LOGS/backend.log" 2>/dev/null; do
   i=$((i+1)); [ $i -gt 90 ] && { echo "(search seed line not seen; continuing)"; break; }; sleep 1; done
-for s in seed-demo-products seed-mira-catalog seed-demo-customer seed-return-orders; do x $s; done
+if [ -f "$ROOT/storylines/$STORYLINE_ID/fixtures/catalog.json" ]; then x seed-storyline
+else for s in seed-demo-products seed-mira-catalog seed-demo-customer seed-return-orders; do x $s; done; fi
 echo "seeded $DB"

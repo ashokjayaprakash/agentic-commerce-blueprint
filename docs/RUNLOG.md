@@ -215,3 +215,11 @@ Open: the eval case `purchase-and-order-status` fails before any payment code on
 - `docs/extensions/`: voice-livekit, a2a, payment-paytm, forecasting-mcp, procurement-agent, supplier-agent-3p.
 - Skills: `.claude/skills/new-storyline`, `.claude/skills/template-or-storyline`; AGENTS.md section added; decision lines in `docs/decisions.md`.
 - Open: `new-storyline` references `storylines/kirana-inr` fixtures, which land with the seeding task; shape described there not yet verified against it.
+
+## BD — Storyline seeding + kirana-inr
+
+- `scripts/_lib.sh`: DB name per storyline; exports `STORYLINE` and `NEXT_PUBLIC_DEFAULT_REGION` (storyline's first country). `scripts/act-smoke`: V6 uses the manifest's `smoke.productQuery`. `scripts/act-seed`: runs `seed-storyline` when the storyline has `fixtures/catalog.json`, else the legacy fashion order.
+- `apps/backend/src/scripts/seed-storyline.ts`: idempotent region, tax, stock location, shipping option, catalog, inventory, demo shopper (core-flows). Removes the migration's 4 demo products.
+- `storylines/kirana-inr/`: manifest, 27 products / 55 variants, one shopper, smoke.md. Policy caps unchanged (env-driven, not per storyline).
+- Checks (slot 2, DB `act_template_2_kirana_inr`): seed twice OK; `act smoke` V3-V9 pass incl. V6 "atta"; V10 fails (buyer agent searches "shirt" and uses Stripe; not fixed); `act check` at baseline; storefront shows ₹ prices, brand "Sharma Kirana".
+- Not run: fashion-eur smoke on the default storyline.
