@@ -3,11 +3,12 @@ import { NextResponse } from "next/server"
 import { atLeast } from "@lib/ai/policy"
 import { getConsents } from "@lib/ai/consent-client"
 import { sessionFromRequest } from "@lib/ai/wallet"
+import { storyline } from "@lib/storyline"
 
 /** The per-transaction agent cap, for display only (the backend enforces it). Null when the env isn't set here. */
 const agentCap = () => {
   const amount = Number(process.env.AGENT_MAX_TRANSACTION_EUR)
-  return amount > 0 ? { amount, currency: "EUR" } : null
+  return amount > 0 ? { amount, currency: storyline.region.currencyCode.toUpperCase() } : null
 }
 
 /** What the chat UI needs to render the checkout card. Never returns ids or secrets. */

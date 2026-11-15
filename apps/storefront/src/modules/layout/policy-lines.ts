@@ -1,7 +1,7 @@
 import { convertToLocale } from "@lib/util/money"
 import { StorePolicies } from "@lib/util/store-policies"
 
-/** "Free shipping" / "€10.00 shipping"; null when the region has no policies. */
+/** "Free shipping" / "10.00 shipping" (store currency); null when the region has no policies. */
 export const shippingLine = (
   policies: StorePolicies | null,
   currencyCode: string

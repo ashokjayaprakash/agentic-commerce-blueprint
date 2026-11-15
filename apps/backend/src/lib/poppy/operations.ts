@@ -3,6 +3,7 @@ import type { MedusaRequest } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type AgentTrustModuleService from "../../modules/agent-trust/service"
 import { PUBLIC_ORIGIN } from "../better-auth"
+import { formatMajor } from "../money"
 import { describeReturn, isQuote, placeReturn, quoteReturn, type ReturnQuote } from "../returns"
 import { resolveShippingAddress } from "./customer"
 import { PoppyHttpError, type SessionContext } from "./session"
@@ -397,7 +398,7 @@ export async function confirmOperation(
     const stripePaymentId = intent?.id ?? intent?.transaction_reference
     op.state = "succeeded"
     op.result = {
-      summary: `Order ${displayId ? `#${displayId}` : orderId} placed. Paid €${terms.total.amount} with ${record.card} via Stripe (test mode).`,
+      summary: `Order ${displayId ? `#${displayId}` : orderId} placed. Paid ${formatMajor(terms.total.amount, terms.total.currency)} with ${record.card} via Stripe (test mode).`,
       data: { order_id: orderId, display_id: displayId, total: terms.total, card: record.card, stripe_payment_id: stripePaymentId },
     }
   } catch (error) {
@@ -481,7 +482,7 @@ async function completeReturn(req: MedusaRequest, op: Operation, quote: ReturnQu
     op.result = {
       summary:
         `Return ${number} for order #${quote.display_id} accepted. ${quote.method}. ` +
-        `€${quote.refund.amount} will be refunded to ${quote.refund.to} once it arrives.`,
+        `${formatMajor(quote.refund.amount, quote.refund.currency)} will be refunded to ${quote.refund.to} once it arrives.`,
       data: {
         return_id: placed.return_id,
         return_number: number,

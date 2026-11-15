@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import { formatMajor } from "./money"
 import { createAndCompleteReturnOrderWorkflow, createOrderFulfillmentWorkflow } from "@medusajs/medusa/core-flows"
 import { storyline } from "./storyline"
 
@@ -200,7 +201,7 @@ export const describeReturn = (q: ReturnQuote) => {
   const lines = q.items.map((i) => `${i.quantity} x ${i.title}${i.variant ? ` (${i.variant})` : ""}`).join(", ")
   return (
     `Return ${lines} from order #${q.display_id}, reason: ${q.reason.label}. ` +
-    `Refund €${q.refund.amount} to ${q.refund.to} once the item arrives. ${q.method}, return by ${q.return_by}.`
+    `Refund ${formatMajor(q.refund.amount, q.refund.currency)} to ${q.refund.to} once the item arrives. ${q.method}, return by ${q.return_by}.`
   )
 }
 

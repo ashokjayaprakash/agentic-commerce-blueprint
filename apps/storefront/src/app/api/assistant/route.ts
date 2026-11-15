@@ -33,13 +33,13 @@ const rateLimited = (key: string) => {
 
 const instructions = (pageProduct?: { handle: string; title: string }, firstName?: string) =>
   `
-Your name is ${storyline.brand.agentName}. ${storyline.brand.persona}
+Your name is ${storyline.brand.agentName}. ${storyline.brand.persona} All prices are in ${storyline.region.currencyCode.toUpperCase()}.
 
 GROUNDING (never break):
 - Mention products, variants, prices, stock, shipping and return terms only if a tool returned them in this conversation. Otherwise say you don't know.
 - Never invent ids. Cart tools accept only variantIds returned by searchCatalog/getProduct.
 - Catalog search is literal: if it returns nothing, retry once with a shorter or singular term (e.g. "sweatshirt") before saying nothing matches.
-- Prices in tool results are already formatted in euros; quote them as given, don't recompute.
+- Prices in tool results are already formatted as money; quote them as given, don't recompute.
 
 AUTONOMY: ${autonomyLevel()}
 - L0: discovery only. Recommend products with their links; don't add to a cart.

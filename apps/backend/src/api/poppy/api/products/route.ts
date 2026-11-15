@@ -30,8 +30,8 @@ const IGNORED_TOKENS = new Set([
 export const searchTokens = (q: string): string[] =>
   q
     .toLowerCase()
-    .split(/[^\p{L}\p{N}€$£.]+/u)
-    .filter((t) => t.length >= 2 && !IGNORED_TOKENS.has(t) && !/^[€$£]?\d[\d.,]*[€$£]?$/.test(t))
+    .split(/[^\p{L}\p{N}\p{Sc}.]+/u)
+    .filter((t) => t.length >= 2 && !IGNORED_TOKENS.has(t) && !/^\p{Sc}?\d[\d.,]*\p{Sc}?$/u.test(t))
 
 /** Products matching ANY token, most matching tokens first (stable); all products when there are no tokens. */
 export const rankProducts = <T extends { title: string; handle: string; description?: string | null }>(
@@ -52,7 +52,7 @@ export const rankProducts = <T extends { title: string; handle: string; descript
 const REGION_COUNTRY = process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
 
 // GET /poppy/api/products?q= : published products priced in the store's
-// default region (EUR for DK). A signed-out Session is enough.
+// default region (its currency comes from the region). A signed-out Session is enough.
 export const GET = withPoppy(async (req: MedusaRequest, res: MedusaResponse) => {
   await requireSession(req)
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)

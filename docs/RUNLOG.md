@@ -184,3 +184,16 @@ Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so 
   `grep -i mira` in src (excluding scripts/tests) has no hits.
 - Open: `act-seed` and `src/scripts/seed-mira-catalog.ts` keep the name (B5). Other docs/evals not scanned for the
   old test ids.
+
+## B3 — Currency and locale
+
+2026-11-15. Currency and locale now come from the cart/checkout resource (fallback: storyline region).
+
+- Storefront: `lib/util/money.ts` (`formatMoney`), `lib/ai/tools.ts` (assertEur and the € formatter removed), `app/api/assistant/route.ts`, `purchase-ready/route.ts`, `modules/assistant/components/cards.tsx`, `modules/layout/policy-lines.ts`, `lib/search-client.ts`, `next.config.js` (inlines `NEXT_PUBLIC_STORE_CURRENCY`/`_LOCALE`).
+- Backend: new `src/lib/money.ts`, `lib/returns.ts`, `lib/poppy/operations.ts`, `api/poppy/api/products/route.ts`, `api/poppy/openapi.json/route.ts`, `search/helpers/pricing.ts`, `scripts/seed-policy-caps.ts`.
+- `storylines/fashion-eur/storyline.json`: persona no longer says "EUR" (route.ts appends the currency code); `docs/decisions.md`.
+- Merged main (B2) into the branch; conflicts in route.ts, cards.tsx, decisions.md resolved keeping both sides.
+- Checks: act setup/seed/run all OK; smoke 17 pass; act test 21 pass; act check: lint at baseline, tsc clean after merge fix; V18b: only `seed-mira-catalog.ts` hit (scripts/ left for B5) plus the manifest itself.
+- EUR rendering: en-US + EUR gives "€69.00", same as before (checked with Intl).
+- Open: eval case purchase-and-order-status FAILED twice on the local model (qwen3.6 via OLLAMA_MODEL, AGENT_AUTONOMY_LEVEL=L2): searchCatalog "Medusa sweatshirt" returned nothing and the payment-method step 400'd, so it never reached ready_for_complete. Not reachable without a capable model; not currency-related as far as seen.
+- Open: `AGENT_MAX_*_EUR` env names unchanged; pre-commit warns NEXT_PUBLIC_STORE_* aren't in .env.template (inlined by next.config, not env).

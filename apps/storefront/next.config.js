@@ -1,3 +1,4 @@
+const { loadStoryline } = require("@act/core")
 const checkEnvVariables = require("./check-env-variables")
 
 checkEnvVariables()
@@ -20,6 +21,11 @@ const BACKEND_URL =
  */
 const nextConfig = {
   reactStrictMode: true,
+  // Client code (search-client, assistant cards) reads the store currency and locale from here.
+  env: {
+    NEXT_PUBLIC_STORE_CURRENCY: loadStoryline().region.currencyCode.toLowerCase(),
+    NEXT_PUBLIC_STORE_LOCALE: loadStoryline().region.locale,
+  },
   async headers() {
     return [
       {
