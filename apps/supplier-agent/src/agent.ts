@@ -47,8 +47,7 @@ export class DistributorAgent {
     this.tasks = []
     this.orders = []
     this.asked.clear()
-    for (const resolve of this.pending.values()) resolve(null)
-    this.pending.clear()
+    this.pending.clear() // quotes still waiting for approval are dropped, not sent
     this.stock = new Map(Object.entries(this.d.items).map(([sku, i]) => [sku, i.stock]))
   }
 

@@ -428,3 +428,16 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   `a_token`/`auto_reply_a` columns stay in the model, unused; merchant bargains only on the single offer `decide` would pick per item; the admin Restock page
   (lane 2) still posts `autoReplyA` and reads `distributor_a_url`, both harmless/undefined.
 - Open: none for G3 beyond lane 2's admin page reading the new `distributors`/`thread`.
+
+## G4 — Distributor console (2026-11-15)
+
+- Changed: new `apps/storefront/src/app/[countryCode]/(pos)/distributor/[id]/{page,console}.tsx` (polls every 2 s: thread, approve/edit card with price, days and scheme
+  per drafted item, orders received), new `apps/storefront/src/app/api/distributor/[id]/route.ts` (server-side proxy to the agent's `/console` and
+  `/console/tasks/:id/approve`, so the agent key stays on the server), `apps/supplier-agent/src/agent.ts` (a demo reset drops quotes still waiting for approval instead of sending them).
+- Checks (slot 2, kirana-inr): run restock -> Sri Balaji's page (real headless Chrome DOM dump) shows the drafted quote card and the thread; approve through the page's proxy
+  with an edited atta price -> run reaches `awaiting_approval` -> `POST .../approve` -> two POs `placed` -> his page lists the order
+  `sri-balaji-kirana-inr-po_...` with the lines. Timeout path: with no answer for 90 s the run still reached `awaiting_approval` with Sri Balaji's own quote (255 / 177 / 2700).
+  `act smoke`: V3-V9 pass, V10 fails (fashion-only buyer agent, as before). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4), voice tsc 0. `act test` 27/27.
+- Decisions: the page and the proxy have no login (prototype, same as the old A page); the "browser pass" was a headless Chrome DOM dump plus the same proxy calls the page's button makes
+  (no click automation was available in this session), so the button click itself is unexercised.
+- Open: counters on an edited human quote can undercut the human's own price (his agent counters within his data floor); lane 2's admin and merchant pages still to read `distributors`/`thread`.
