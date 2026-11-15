@@ -49,7 +49,14 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
         "Look up an item the shopper named: ok (in stock), choice (pick one of up to 3), or out (with a substitute).",
       parameters: z.object({
         item: z.string(),
-        qty: z.number().int().min(1).optional(),
+        qty: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            "How many packs the shopper wants (1 unless they say a count like 'two'). Never the size: for '5 kg' atta the qty is 1.",
+          ),
       }),
       execute: run("check_stock"),
     }),
@@ -233,7 +240,23 @@ export default defineAgent({
       if (msg.type !== "ui" || !msg.action) return
       if (msg.action === "ptt_end") session.commitUserTurn()
       else if (msg.action === "ptt_cancel") session.clearUserTurn()
-      else if (msg.action !== "ptt_start")
+      else if (msg.action === "remove_last" || msg.action === "clear") {
+        // Counter keys # and C: the worker holds the cart secret, so it edits the bill.
+        const lines = state.cartView?.lines ?? []
+        const drop = msg.action === "clear" ? lines : lines.slice(-1)
+        if (drop.length) {
+          void counter.invoke("update_cart", {
+            items: drop.map((l) => ({ variant_id: l.variant_id, quantity: 0 })),
+          })
+        }
+        state.substitute = undefined
+        if (msg.action === "clear") state.choice = undefined
+      } else if (msg.action === "paid" || msg.action === "new_bill") {
+        // The checkout was completed (or abandoned) from the page: the next item starts a fresh bill.
+        state.cart = state.cartView = state.checkout = undefined
+        state.substitute = state.choice = undefined
+        void remember("system", msg.text ?? `Owner action: ${msg.action}`)
+      } else if (msg.action !== "ptt_start")
         void remember("system", msg.text ?? `Owner action: ${msg.action}`)
     })
   },

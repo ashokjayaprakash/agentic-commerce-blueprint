@@ -23,6 +23,7 @@ export type StockResult = {
 }
 
 type UcpLine = {
+  id: string
   item: { id: string; title: string; price: number }
   quantity: number
 }
@@ -134,20 +135,27 @@ export class Counter {
     const { id, secret } = this.state.cart
     const current = (await call("GET", `/ucp/carts/${id}`, { secret }))
       .data as unknown as UcpResource
-    const lines = new Map(
-      current.line_items.map((l) => [l.item.id, l.quantity]),
-    )
-    for (const l of items)
-      l.quantity > 0
-        ? lines.set(l.variant_id, l.quantity)
-        : lines.delete(l.variant_id)
-    const line_items = [...lines].map(([variant, quantity]) => ({
-      item: { id: variant },
-      quantity,
-    }))
-    const cart = (
-      await call("PUT", `/ucp/carts/${id}`, { body: { line_items }, secret })
-    ).data as unknown as UcpResource
+    // The cart PUT adds lines that carry no line_item_id and changes or removes the ones that do.
+    const existing = new Map(current.line_items.map((l) => [l.item.id, l.id]))
+    const body = items.flatMap((l) => {
+      const line_item_id = existing.get(l.variant_id)
+      if (!line_item_id && l.quantity <= 0) return []
+      return [
+        { item: { id: l.variant_id }, quantity: l.quantity, line_item_id },
+      ]
+    })
+    // Only the first quantity change is applied per PUT, so later ones go in their own call.
+    const changes = body.filter((l) => l.line_item_id && l.quantity > 0)
+    const calls = [
+      body.filter((l) => !changes.slice(1).includes(l)),
+      ...changes.slice(1).map((l) => [l]),
+    ]
+    let cart = current
+    for (const line_items of calls) {
+      cart = (
+        await call("PUT", `/ucp/carts/${id}`, { body: { line_items }, secret })
+      ).data as unknown as UcpResource
+    }
     return (this.state.cartView = view(cart))
   }
 
@@ -243,6 +251,12 @@ export class Counter {
     const stock = (
       await call("GET", `/merchant/stock?q=${encodeURIComponent(item)}`)
     ).data as unknown as StockResult
+    // "5 kg" is a size, not a count: the model sometimes passes it as qty.
+    const isSize = new RegExp(
+      `\\b${qty}\\s*(kg|g|gm|l|ltr|litre|liter|ml)\\b`,
+      "i",
+    )
+    if (isSize.test(item)) qty = 1
     this.state.lastQty = qty
     this.state.substitute = undefined
     this.state.choice = undefined
