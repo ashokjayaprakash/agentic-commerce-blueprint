@@ -30,7 +30,7 @@ import {
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import { POS_CHANNEL_NAME, POS_KEY_TITLE, walkInEmail } from "../lib/pos"
 import { storyline } from "../lib/storyline"
-import { seedLostSales } from "../lib/restock/fixtures"
+import { loadDistributors, seedLostSales } from "../lib/restock/fixtures"
 
 type CatalogFixture = {
   products: {
@@ -350,6 +350,7 @@ export default async function seedStoryline({ container }: ExecArgs) {
   // Lost sales (counter shops): one lost_sale row per `lostSalesThisWeek`, spread over the last week. Idempotent.
   if (storyline.channels.includes("pos")) {
     await seedLostSales(container, catalog, log)
+    log(`distributors loaded: ${loadDistributors().map((d) => d.id).join(", ")}`)
   }
 
   // Demo shopper(s)

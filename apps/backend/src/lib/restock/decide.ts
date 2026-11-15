@@ -111,7 +111,7 @@ export function decide(items: RestockItem[], offers: Offer[], reorderDays: numbe
   return { decisions, skipped }
 }
 
-/** The extra item B offers when the price hits the floor. Rule 1 and the weekly limit decide; the discount does not. */
+/** The extra item a distributor offers. Rule 1 and the spending limit decide; the discount does not. */
 export function decideUpsell(
   up: { sku: string; title: string; qty: number; unit_price: number; daysLeft: number },
   reorderDays: number,
@@ -123,7 +123,7 @@ export function decideUpsell(
   const reasons: string[] = []
   if (up.daysLeft > reorderDays) reasons.push(`${up.daysLeft} days of stock left (reorder at ${reorderDays} or less)`)
   if (weekPlaced + runTotal + total > weeklyLimit) {
-    reasons.push(`it would take the week to ${rupees(weekPlaced + runTotal + total)}, over the ${rupees(weeklyLimit)} limit`)
+    reasons.push(`it would take spending to ${rupees(weekPlaced + runTotal + total)}, over the ${rupees(weeklyLimit)} limit`)
   }
   return {
     sku: up.sku,
@@ -133,11 +133,11 @@ export function decideUpsell(
     total,
     days_left: up.daysLeft,
     accepted: reasons.length === 0,
-    reason: reasons.length ? `Declined: ${reasons.join(" and ")}` : "Within reorder days and the weekly limit",
+    reason: reasons.length ? `Declined: ${reasons.join(" and ")}` : "Within reorder days and the spending limit",
   }
 }
 
-/** Mandate: approved distributors, week total within the limit, approval above the threshold. */
+/** Mandate: approved distributors, spending within the limit for the period, approval above the threshold. */
 export function checkMandate(
   mandate: Mandate,
   distributors: string[],
@@ -149,7 +149,7 @@ export function checkMandate(
     if (!mandate.distributors.includes(d)) problems.push(`${d} is not an approved distributor`)
   }
   if (weekPlaced + total > mandate.weeklyLimit) {
-    problems.push(`week total ${rupees(weekPlaced + total)} is over the ${rupees(mandate.weeklyLimit)} limit`)
+    problems.push(`${mandate.periodDays}-day total ${rupees(weekPlaced + total)} is over the ${rupees(mandate.weeklyLimit)} limit`)
   }
   return {
     ok: problems.length === 0,
@@ -172,11 +172,13 @@ const spoken = (title: string): string => {
 
 const plural = (n: number, unit: string) => (n === 1 ? unit : /(ch|sh|s|x)$/.test(unit) ? `${unit}es` : `${unit}s`)
 
-/** Summary text (screen) and speech (Soundbox) for a finished run. The speech is the PRD line, built from the numbers. */
+/** Summary text (screen) and speech (Soundbox) for a finished run, built from the numbers and the storyline's phrases. */
 export function summarize(
   decisions: Decision[],
   upsell: UpsellDecision | undefined,
-  total: number
+  total: number,
+  phrases: { total: string; skippedUpsell: string; ask: string },
+  periodDays: number
 ): { text: string; speech: string } {
   const unit = (d: Decision) => (d.unit === "unit" ? "" : ` ${d.unit}`)
   const lines = decisions.map((d) => {
@@ -207,7 +209,8 @@ export function summarize(
     return `${items} from ${name}${when}, ${rupees(sum)}${credit}${free.length ? `, ${free.join(", ")}` : ""}${trucks.length ? `; ${trucks.join("; ")}` : ""}.`
   })
   const teaWord = upsell?.title.replace(/\s+\d+(\.\d+)?\s?(kg|g|l|ml)$/i, "").split(/\s+/).at(-1)
-  const skipped = upsell && !upsell.accepted ? ` I skipped the ${teaWord} offer; you have ${upsell.days_left} days of stock.` : ""
-  const speech = `${parts.join(" ")} Total ${rupees(total)}, within your weekly limit.${skipped} Order pannattuma?`
+  const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""))
+  const skipped = upsell && !upsell.accepted ? ` ${fill(phrases.skippedUpsell, { item: teaWord ?? upsell.title, days: upsell.days_left })}` : ""
+  const speech = `${parts.join(" ")} ${fill(phrases.total, { total: rupees(total), days: periodDays })}${skipped} ${phrases.ask}`
   return { text, speech }
 }

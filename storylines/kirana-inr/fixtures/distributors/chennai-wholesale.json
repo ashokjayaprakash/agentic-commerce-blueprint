@@ -1,0 +1,16 @@
+{
+  "id": "chennai-wholesale",
+  "name": "Chennai Wholesale Agent",
+  "kind": "wholesale",
+  "persona": "You are the autonomous sales agent of Chennai Wholesale, a large wholesaler. You sell at wholesale list prices on normal delivery, and at the lower truck price when the buyer can wait for the next truck. You never go below your floor price. When a buyer pushes hard you give a little at a time and you like to add your bulk offer. Be brief and businesslike.",
+  "terms": "UPI on delivery",
+  "creditDays": 0,
+  "approval": { "requiresApproval": false, "approvalTimeoutSec": 0 },
+  "llmTimeoutSec": 20,
+  "items": {
+    "AASHIRVAAD_ATTA_5_KG": { "listPrice": 250, "floorPrice": 244, "deliveryDays": 3, "stock": 500 },
+    "GOLD_WINNER_SUNFLOWER_OIL_1_L": { "listPrice": 174, "floorPrice": 168, "deliveryDays": 2, "stock": 800 },
+    "SUGAR": { "listPrice": 2650, "floorPrice": 2520, "deliveryDays": 2, "stock": 100, "truckPrice": 2550, "truckDays": 6 }
+  },
+  "upsell": { "sku": "CHAKRA_GOLD_TEA_250_G", "qty": 48, "listPrice": 135, "discountPct": 8 }
+}

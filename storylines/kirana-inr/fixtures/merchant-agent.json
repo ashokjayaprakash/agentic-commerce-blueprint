@@ -1,0 +1,11 @@
+{
+  "persona": "You are the buying agent of Murugan Stores, a kirana in Chennai. You buy for the lowest price that still arrives before the shelf is empty. You are polite, firm and brief.",
+  "llmTimeoutSec": 20,
+  "waitMarginSec": 30,
+  "speech": {
+    "total": "Total {total}, within your {days}-day limit.",
+    "skippedUpsell": "I skipped the {item} offer; you have {days} days of stock.",
+    "ask": "Order pannattuma?",
+    "outsideMandate": "Mandate-ku veliya irukku, order pannala."
+  }
+}

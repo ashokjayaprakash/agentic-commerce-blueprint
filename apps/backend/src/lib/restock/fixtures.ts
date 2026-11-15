@@ -1,31 +1,41 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import { resolve } from "node:path"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type KiranaOpsModuleService from "../../modules/kirana-ops/service"
-import type { BItem } from "./negotiate"
 import { storyline } from "../storyline"
 
-export type HumanDistributor = {
-  id: string
-  name: string
-  kind: "human"
-  creditDays: number
-  terms: string
-  scripted: Record<string, { price: number; deliveryDays: number; scheme?: string }>
+export type DistributorItem = {
+  listPrice: number
+  floorPrice: number
+  deliveryDays: number
+  stock: number
+  scheme?: string
+  truckPrice?: number
+  truckDays?: number
 }
 
-export type AgentDistributor = {
+/** One `fixtures/distributors/<id>.json`: everything a distributor agent knows (prices, floors, stock, terms, persona). */
+export type Distributor = {
   id: string
   name: string
-  kind: "agent"
-  creditDays: number
+  kind: "local" | "wholesale"
+  persona: string
   terms: string
-  items: Record<string, BItem>
-  upsell?: { sku: string; qty: number; discountPct: number }
+  creditDays: number
+  approval: { requiresApproval: boolean; approvalTimeoutSec: number }
+  llmTimeoutSec: number
+  items: Record<string, DistributorItem>
+  upsell?: { sku: string; qty: number; listPrice: number; discountPct: number }
 }
 
-export type Distributor = HumanDistributor | AgentDistributor
+/** Merchant agent data (`fixtures/merchant-agent.json`): persona, language model timeout, speech phrases. */
+export type MerchantAgentFixture = {
+  persona: string
+  llmTimeoutSec: number
+  waitMarginSec: number
+  speech: { total: string; skippedUpsell: string; ask: string; outsideMandate: string }
+}
 
 export type CatalogFixture = {
   products: {
@@ -37,13 +47,12 @@ export type CatalogFixture = {
 export const fixture = <T>(name: string): T =>
   JSON.parse(readFileSync(resolve(process.cwd(), "../../storylines", storyline.id, "fixtures", name), "utf8")) as T
 
-export const loadDistributors = (): Distributor[] => fixture<Distributor[]>("distributors.json")
-
-export const agentDistributor = (): AgentDistributor | undefined =>
-  loadDistributors().find((d): d is AgentDistributor => d.kind === "agent")
-
-export const humanDistributor = (): HumanDistributor | undefined =>
-  loadDistributors().find((d): d is HumanDistributor => d.kind === "human")
+export const loadDistributors = (): Distributor[] => {
+  const dir = resolve(process.cwd(), "../../storylines", storyline.id, "fixtures", "distributors")
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => JSON.parse(readFileSync(resolve(dir, f), "utf8")) as Distributor)
+}
 
 /** One lost_sale row per `lostSalesThisWeek`, spread over the last week. Only the missing seeded rows are added. */
 export async function seedLostSales(container: MedusaContainer, catalog: CatalogFixture, log: (m: string) => void) {

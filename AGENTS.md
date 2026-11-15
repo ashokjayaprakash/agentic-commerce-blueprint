@@ -130,7 +130,7 @@ choice, fixtures, smoke steps). `STORYLINE=<name>` picks the active one. Details
   main checkout.
 - Run `scripts/act setup` in a new worktree before seeding (it needs `pnpm install`).
 - Slot 0 is the main checkout; a worktree claims the next free slot (max 3). Slot N uses backend `9000+N`, storefront
-  `8000+N`, MCP `7000+N`, and database `act_template` (slot 0) or `act_template_N`. `act run` exports these as env
+  `8000+N`, MCP `7000+N`, distributor agent i `7100+10N+i` (`act run suppliers`), and database `act_template` (slot 0) or `act_template_N`. `act run` exports these as env
   overrides; it never writes `.env`.
 - The buyer agent's key-directory port is fixed at 8787, so `act smoke` V10 cannot run on two slots at once.
 - Never open `.env` files; check env names only (`act preflight` does this).

@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import type AgentTrustModuleService from "../../modules/agent-trust/service"
 
-export type RestockActor = "counter" | "procurement" | "distributor-b" | "distributor-a"
+export type RestockActor = "counter" | "procurement" | "distributor"
 
 /** One audit_event row (TRD 6.4). `detail` carries the numbers and a one-line reason. */
 export async function audit(
@@ -15,7 +15,7 @@ export async function audit(
   await trust.createAuditEvents({
     ts: new Date(),
     request_id: null,
-    principal_type: actor === "distributor-a" ? "distributor" : "first_party",
+    principal_type: actor === "distributor" ? "distributor" : "first_party",
     agent_client_id: actor,
     action,
     resource,

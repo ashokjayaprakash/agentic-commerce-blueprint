@@ -162,7 +162,6 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const [micReady, setMicReady] = useState(true)
   const [timer, setTimer] = useState("00:00")
   const [paidMinor, setPaidMinor] = useState(0)
-  const [autoReplyA, setAutoReplyA] = useState(true)
 
   // Refs mirror state so event handlers and key listeners always see the latest values.
   const billRef = useRef<Bill>(emptyBill)
@@ -180,7 +179,6 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const flown = useRef(new Set<string>())
   const t0 = useRef(0)
   const restockRef = useRef<RestockCard | null>(null)
-  const autoReplyRef = useRef(true)
 
   const setBill = (b: Bill) => {
     billRef.current = b
@@ -458,10 +456,6 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     }
   }, [bill])
 
-  useEffect(() => {
-    autoReplyRef.current = autoReplyA
-  }, [autoReplyA])
-
   // Browser voice off cancels speech.
   useEffect(() => {
     voiceRef.current = voiceOn
@@ -562,7 +556,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     const card = restockRef.current
     if (!card || card.state === "running") return
     setRestockCard({ ...card, state: "running", message: undefined })
-    const res = await post({ action: "restock", autoReplyA: autoReplyRef.current })
+    const res = await post({ action: "restock" })
     const runId = String(res.data.run_id ?? "")
     if (!res.ok || !runId) {
       setRestockCard({
@@ -829,7 +823,6 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
           <Switch on={dark} label="Dark screen" set={setDark} />
           <Switch on={voiceOn} label="Voice" set={setVoiceOn} />
           <Switch on={debug} label="Debug" set={setDebug} />
-          <Switch on={autoReplyA} label="A auto-reply" set={setAutoReplyA} />
           <button className="rst" onClick={() => void resetData()}>
             Reset data
           </button>

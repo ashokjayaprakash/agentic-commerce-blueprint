@@ -1,12 +1,12 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import type KiranaOpsModuleService from "../../modules/kirana-ops/service"
-import { storyline } from "../storyline"
 import { audit } from "./audit"
 import { checkMandate } from "./decide"
 import { loadDistributors } from "./fixtures"
-import { type Mandate, type MandateCheck, json } from "./types"
+import { getRestockSettings } from "./settings"
+import { type MandateCheck, json } from "./types"
 
-const WEEK_MS = 7 * 24 * 3600 * 1000
+const DAY_MS = 24 * 3600 * 1000
 
 export type PoLine = {
   variant_id: string
@@ -18,18 +18,13 @@ export type PoLine = {
   unit?: string
 }
 
-export const mandate = (): Mandate => {
-  if (!storyline.restock) throw new Error(`Storyline ${storyline.id} has no restock settings`)
-  return storyline.restock.mandate
-}
-
 const kirana = (c: MedusaContainer) => c.resolve<KiranaOpsModuleService>("kiranaOps")
 
 export const lineTotal = (lines: PoLine[]) => lines.reduce((n, l) => n + l.qty * l.unit_price, 0)
 
-/** Sum of the purchase orders placed in the last 7 days. */
-export async function weekPlaced(c: MedusaContainer): Promise<number> {
-  const pos = await kirana(c).listPurchaseOrders({ status: "placed", created_at: { $gte: new Date(Date.now() - WEEK_MS) } })
+/** Sum of the purchase orders placed in the last `periodDays` days (the spending-limit period). */
+export async function weekPlaced(c: MedusaContainer, periodDays: number): Promise<number> {
+  const pos = await kirana(c).listPurchaseOrders({ status: "placed", created_at: { $gte: new Date(Date.now() - periodDays * DAY_MS) } })
   return pos.reduce((n, p) => n + Number(p.total), 0)
 }
 
@@ -51,10 +46,11 @@ export async function createPurchaseOrder(c: MedusaContainer, input: NewPo) {
   const total = lineTotal(input.lines)
   const run = await k.retrieveRestockRun(input.run_id)
   const open = await k.listPurchaseOrders({ run_id: run.id, status: ["proposed", "placed"] })
-  const placedNow = await weekPlaced(c)
+  const { mandate } = await getRestockSettings(c)
+  const placedNow = await weekPlaced(c, mandate.periodDays)
   const openTotal = open.reduce((n, p) => n + Number(p.total), 0)
-  // Approved distributor and the weekly limit apply to this order; the approval threshold applies to the whole run.
-  const check = checkMandate(mandate(), [input.distributor_id], total, placedNow)
+  // Approved distributor and the spending limit apply to this order; the approval threshold applies to the whole run.
+  const check = checkMandate(mandate, [input.distributor_id], total, placedNow)
   const needsApproval = openTotal + total > check.approvalAbove
   await audit(c, "procurement", "mandate.checked", input.run_id, {
     distributor: input.distributor_id,

@@ -24,7 +24,7 @@ export type Offer = {
   scheme?: string
   credit_days: number
   terms: string
-  /** list: B's normal price; truck: B's later price; quote: A's answer */
+  /** list: the normal price; truck: a later, cheaper delivery; quote: a price a person approved */
   kind: "list" | "truck" | "quote"
 }
 
@@ -52,7 +52,7 @@ export type Skipped = { sku: string; title: string; reason: string }
 
 export type DecideResult = { decisions: Decision[]; skipped: Skipped[] }
 
-export type Mandate = { weeklyLimit: number; approvalAbove: number; distributors: string[] }
+export type Mandate = { weeklyLimit: number; periodDays: number; approvalAbove: number; distributors: string[] }
 
 export type MandateCheck = {
   ok: boolean

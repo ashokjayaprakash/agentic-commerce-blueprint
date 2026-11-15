@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run: start backend/storefront/voice/mcp/all on this slot's ports; "run stop" stops them
+# run: start backend/storefront/suppliers/voice/mcp/all on this slot's ports; "run stop" stops them
 set -euo pipefail
 . "$(dirname "$0")/_lib.sh"
 what=${1:-all}; mkdir -p "$LOGS"
@@ -35,11 +35,24 @@ start_svc() { # start_svc <name> <port> <health-url> <dir> <cmd...>
   echo "$name → http://localhost:$port · storyline=$STORYLINE_ID · slot=$SLOT · branch=$BRANCH"
 }
 
+stop_suppliers() { local i=0 id; for id in $(supplier_ids); do stop_svc "supplier-$id" "$(supplier_port $i)"; i=$((i+1)); done; }
+start_suppliers() { # one A2A agent per distributor, then wait for its agent card
+  local i=0 id port
+  for id in $(supplier_ids); do
+    port=$(supplier_port $i)
+    start_svc "supplier-$id" "$port" "http://localhost:$port/.well-known/agent-card.json" apps/supplier-agent \
+      env DISTRIBUTOR="$id" SUPPLIER_AGENT_PORT="$port" pnpm exec tsx src/main.ts
+    i=$((i+1))
+  done
+}
+
 if [ "$what" = stop ]; then
-  stop_svc backend "$BP"; stop_svc storefront "$SP"; stop_svc voice "$VP"; stop_svc livekit "$LP"; echo "stopped slot $SLOT services"; exit 0
+  stop_suppliers; stop_svc backend "$BP"; stop_svc storefront "$SP"; stop_svc voice "$VP"; stop_svc livekit "$LP"; echo "stopped slot $SLOT services"; exit 0
 fi
 "$(dirname "$0")/act-preflight" >/dev/null || { "$(dirname "$0")/act-preflight"; exit 1; }
-case "$what" in backend|storefront|voice|mcp|all) ;; *) echo "usage: act run [backend|storefront|voice|mcp|all|stop]" >&2; exit 2;; esac
+case "$what" in backend|storefront|suppliers|voice|mcp|all) ;; *) echo "usage: act run [backend|storefront|suppliers|voice|mcp|all|stop]" >&2; exit 2;; esac
+# The agents start first: the backend reads their cards when a restock run starts.
+if [ "$what" = suppliers ] || [ "$what" = all ]; then start_suppliers; fi
 if [ "$what" = backend ] || [ "$what" = all ]; then
   start_svc backend "$BP" "http://localhost:$BP/health" apps/backend pnpm exec medusa develop
 fi

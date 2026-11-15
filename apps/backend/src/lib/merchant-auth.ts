@@ -30,12 +30,3 @@ export async function merchantAuth(req: MedusaRequest, res: MedusaResponse, next
     res.status(401).json({ type: "unauthorized" })
   })
 }
-
-/** The distributor routes exist only for storylines with a POS channel; each route checks its own token. */
-export function posOnly(_req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
-  if (!storyline.channels.includes("pos")) {
-    res.status(404).json({ type: "not_found" })
-    return
-  }
-  next()
-}

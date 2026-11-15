@@ -380,3 +380,64 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   `mandate.periodDays`), `storylines/kirana-inr/storyline.json`, new `apps/backend/src/lib/restock/settings.ts`.
 - Checks: backend `tsc` clean apart from the known baseline errors.
 - Open: callers still read `storyline.restock` directly; G3 (lane 1) moves them to `getRestockSettings`.
+
+## G1 — Distributor data (2026-11-15)
+
+- Changed: `storylines/kirana-inr/fixtures/distributors/{sri-balaji,chennai-wholesale}.json` (replace `distributors.json`;
+  persona, terms, credit days, `approval {requiresApproval, approvalTimeoutSec}`, per sku `listPrice/floorPrice/deliveryDays/stock/scheme`,
+  Chennai `truckPrice/truckDays` and `upsell`), new `fixtures/merchant-agent.json` (merchant persona, LLM timeout, speech phrases),
+  `apps/backend/src/lib/restock/fixtures.ts` (loads the folder; old `agentDistributor`/`humanDistributor` removed, callers move in G3),
+  `apps/backend/src/scripts/seed-storyline.ts` (logs the distributors it loaded).
+- Check: `STORYLINE=kirana-inr act seed` on slot 2 -> `distributors loaded: chennai-wholesale, sri-balaji`.
+- Decisions: Sri Balaji's list prices (255 / 177 / 2700) and floors (252 / 175 / 2670) are above Chennai's list (250 / 174 / 2650) for every item; stock small (20 / 40 / 3).
+  Chennai floors: atta 244, oil 168, sugar 2520. Tea upsell has a base `listPrice` 135 (data) with 8% off.
+- Open: the backend engine still imports the old helpers until G3 (backend does not run correctly between G1 and G3).
+
+## G2 — Distributor agent service (A2A) (2026-11-15)
+
+- Changed: new `apps/supplier-agent/` (`src/main.ts` A2A server + console API, `src/agent.ts` pricing/counter/order state,
+  `src/llm.ts` Sarvam via the OpenAI SDK, `.env.template`), `pnpm-lock.yaml`, `scripts/act-run` (`act run suppliers`, part of `all`,
+  stopped by `run stop`), `scripts/_lib.sh` (agent ports `7100+10*slot+i`, `SUPPLIER_AGENT_URLS`, Sarvam names read from the
+  main `apps/voice/.env` by name), `AGENTS.md` (port line), `docs/kirana-trd.md` 16.2/16.3 wording.
+- Checks (slot 2, kirana-inr): `act run suppliers` printed one line per agent (7120, 7121); agent card loads on both; `quote` to Chennai
+  returns list + truck offers and the tea upsell (model call ok); `counter` returns countered at 2535 then 2532 (>= floor 2520); `quote` to Sri Balaji
+  returns state `input-required` at once, `POST /console/tasks/:id/approve` then `getTask` returns `completed` with the offers artifact; no key -> 401.
+- Decisions: SDK 1.3.0 speaks A2A v1.0 (not 0.3); `input-required` ends the SDK's request loop, so the finished task is written to the task store directly;
+  `skill` field in the DataPart selects quote/counter/order; counter carries `delivery_days` to name the offer; the human's edits are not clamped, the model's are.
+- Open: Sri Balaji's timeout path (90 s) is checked in G3 with the full run.
+
+## G3 — Merchant side over A2A (2026-11-15)
+
+- Changed (backend): new `lib/restock/a2a.ts` (A2A client: cards, `send`, poll `input-required`, reset), `lib/restock/merchant-llm.ts`
+  (Sarvam via `fetch`, fixture persona/timeout), `lib/restock/engine.ts` rewritten (discover from `SUPPLIER_AGENT_URLS` filtered by the approved list,
+  parallel `quote`, bargain on the offer `decide` would pick within `negotiation.maxRounds/openingDiscountPct`, `order` on approve and PO `placed` on `confirmed`,
+  `RunLog` persists `thread` and `distributors` inside `restock_run.decisions`, `runView` per TRD 16.3), `decide.ts` (summary phrases from the
+  storyline fixture, `periodDays`), `purchase-orders.ts` and `api/merchant/forecast` (settings via `getRestockSettings`), `kirana/catalog.ts`
+  (`priceTrend(prices, bandPct)`), `reset.ts` (calls each agent's `/console/reset`), `audit.ts` (one `distributor` actor), `api/merchant/restock/**`
+  (no `autoReplyA`; approve answers 502 when an agent does not confirm), `api/middlewares.ts` and `merchant-auth.ts` (`/distributors` guard gone),
+  `@a2a-js/sdk` dependency, `.env.template`. Deleted: `negotiate.ts`, `api/distributors/{a,b}`, old `/distributor/[token]` page.
+  Unit test: negotiate tests removed, `decide` expectations unchanged.
+- Changed (storefront/voice, counter only): `A auto-reply` switch and `autoReplyA` removed from the counter page and `/api/counter`; the card links to each
+  distributor's console (`distributors[]`); `apps/voice/src/counter.ts` trimmed view carries `distributors` instead of `distributor_a_url`.
+- Checks (slot 2, kirana-inr): `act test` 27 passed; backend/storefront/voice `tsc` clean apart from the known baseline; reset -> `POST /merchant/restock` ->
+  Sri Balaji `waiting_approval`, Chennai `quoted`; approve Balaji via `/console/tasks/:id/approve` -> bargaining (3 rounds each, e.g. sugar 2550 -> 2525,
+  oil 174 -> 168, atta 255 -> 252, never below the floors) -> `awaiting_approval`, total 12,610 within the 15,000 limit, tea upsell declined -> `POST .../approve` ->
+  two POs `placed`, both consoles list the order.
+- Decisions: the SDK is ESM-only for TypeScript, so the backend loads it with `import()` and `with { "resolution-mode": "import" }` type imports;
+  distributor kind and sku set come from the fixtures folder, name from the agent card; thread/distributors live in `decisions` JSON (no migration);
+  `a_token`/`auto_reply_a` columns stay in the model, unused; merchant bargains only on the single offer `decide` would pick per item; the admin Restock page
+  (lane 2) still posts `autoReplyA` and reads `distributor_a_url`, both harmless/undefined.
+- Open: none for G3 beyond lane 2's admin page reading the new `distributors`/`thread`.
+
+## G4 — Distributor console (2026-11-15)
+
+- Changed: new `apps/storefront/src/app/[countryCode]/(pos)/distributor/[id]/{page,console}.tsx` (polls every 2 s: thread, approve/edit card with price, days and scheme
+  per drafted item, orders received), new `apps/storefront/src/app/api/distributor/[id]/route.ts` (server-side proxy to the agent's `/console` and
+  `/console/tasks/:id/approve`, so the agent key stays on the server), `apps/supplier-agent/src/agent.ts` (a demo reset drops quotes still waiting for approval instead of sending them).
+- Checks (slot 2, kirana-inr): run restock -> Sri Balaji's page (real headless Chrome DOM dump) shows the drafted quote card and the thread; approve through the page's proxy
+  with an edited atta price -> run reaches `awaiting_approval` -> `POST .../approve` -> two POs `placed` -> his page lists the order
+  `sri-balaji-kirana-inr-po_...` with the lines. Timeout path: with no answer for 90 s the run still reached `awaiting_approval` with Sri Balaji's own quote (255 / 177 / 2700).
+  `act smoke`: V3-V9 pass, V10 fails (fashion-only buyer agent, as before). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4), voice tsc 0. `act test` 27/27.
+- Decisions: the page and the proxy have no login (prototype, same as the old A page); the "browser pass" was a headless Chrome DOM dump plus the same proxy calls the page's button makes
+  (no click automation was available in this session), so the button click itself is unexercised.
+- Open: counters on an edited human quote can undercut the human's own price (his agent counters within his data floor); lane 2's admin and merchant pages still to read `distributors`/`thread`.

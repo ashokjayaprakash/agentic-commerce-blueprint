@@ -556,22 +556,25 @@ All prices, stock, floors, terms, schemes, delivery days, persona and timeouts l
 - Agent card at `/.well-known/agent-card.json`, skills `quote`, `counter`, `order`.
 - Messages carry one `DataPart` (the structured body below) and one `TextPart` (the human-readable line shown in the
   consoles). `contextId` = restock run id.
-  - `quote` in: `{items:[{sku,title,qty,unit,needByDays}]}` → artifact `{offers:[{sku,unit_price,delivery_days,scheme?,credit_days,terms,kind:"list"|"truck"|"quote"}], upsell?:{sku,qty,unit_price}}`
-  - `counter` in: `{sku,price,round}` → `{status:"accepted"|"countered",unit_price,delivery_days}`
-  - `order` in: `{po_id,lines:[{sku,qty,unit_price,free_qty?}],total,delivery_date}` → `{order_ref,status:"confirmed"}`
-- Pricing and counters come from a language model (OpenAI-compatible: Sarvam by default, env
-  `SUPPLIER_LLM_BASE_URL`, `SUPPLIER_LLM_MODEL`, `SARVAM_API_KEY`), prompted with the distributor's persona and data.
-  Code clamps every price to `[floorPrice, listPrice]` and refuses items it does not stock.
-- Human approval (Sri Balaji): the `quote` task goes to `input-required` until the console approves, then completes.
+  - Every request body carries `skill`. `quote` in: `{skill:"quote",items:[{sku,title,qty,unit,needByDays}]}` → artifact `{offers:[{sku,unit_price,delivery_days,scheme?,credit_days,terms,kind:"list"|"truck"|"quote"}], upsell?:{sku,qty,unit_price}}`
+  - `counter` in: `{skill:"counter",sku,price,delivery_days,round}` (`delivery_days` names the offer being countered; Chennai sugar has a list and a truck offer) → `{status:"accepted"|"countered",unit_price,delivery_days}`
+  - `order` in: `{skill:"order",po_id,lines:[{sku,qty,unit_price,free_qty?}],total,delivery_date}` → `{order_ref,status:"confirmed"}`
+- Pricing and counters come from a language model (OpenAI-compatible, Sarvam; env `SARVAM_API_KEY`, `SARVAM_BASE_URL`,
+  `SARVAM_LLM_MODEL`, the same names as the voice worker), prompted with the distributor's persona and data.
+  Code clamps every price to `[floorPrice, listPrice]` and refuses items it does not stock or not in that quantity. If
+  the model call fails or returns junk, the agent uses its own data price (list price) and logs it.
+- Human approval (Sri Balaji): the `quote` task goes to `input-required` (its status message carries the draft and
+  `approval_timeout_sec`) until the console approves, then completes with the offers artifact; the caller polls `getTask`.
+  No answer within `approvalTimeoutSec` → the agent sends its own draft.
+- SDK note: `@a2a-js/sdk` 1.3.0 implements A2A v1.0 (JSON-RPC at `/a2a/jsonrpc`); the v0.3 compat layer is not enabled.
 - Console API on the same port: `GET /console` (tasks, thread lines, orders), `POST /console/tasks/:id/approve`
   `{offers?}`, `POST /console/reset`. State in memory (reset clears it).
-- Auth between agents: a shared key header `x-agent-key` from env `SUPPLIER_AGENT_KEY` (prototype; web-bot-auth later).
+- Auth between agents: a shared key header `x-agent-key` from env `AGENT_FIRST_PARTY_KEY` (prototype; web-bot-auth later). The agent card is public.
 
 ### 16.3 Merchant side (backend `lib/restock/`)
 
 - Discovers distributors from `SUPPLIER_AGENT_URLS` filtered by the mandate's approved list; reads each agent card.
-- Sends `quote` to all in parallel; bargains on counterable offers with a language model (env `MERCHANT_LLM_*`, same
-  Sarvam defaults) within `restock.negotiation` (`maxRounds`, `openingDiscountPct`); `decide` and the mandate check
+- Sends `quote` to all in parallel; bargains on counterable offers with a language model (same `SARVAM_*` env) within `restock.negotiation` (`maxRounds`, `openingDiscountPct`); `decide` and the mandate check
   stay pure code. After approval sends `order` to each chosen distributor; the PO is `placed` on `confirmed`.
 - Settings come only from `getRestockSettings(c)` (`lib/restock/settings.ts`): storyline defaults, owner edits in
   Medusa Admin on top (store `metadata.restock`). `periodDays` replaces the fixed 7-day window; `trendBandPct`
