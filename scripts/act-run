@@ -44,6 +44,10 @@ if [ "$what" = backend ] || [ "$what" = all ]; then
   start_svc backend "$BP" "http://localhost:$BP/health" apps/backend pnpm exec medusa develop
 fi
 if [ "$what" = storefront ] || [ "$what" = all ]; then
+  # Next's dev build and data cache (force-cache) keep the previous storyline's regions; clear it when the storyline changes.
+  last="$LOGS/storefront.storyline"
+  if [ "$(cat "$last" 2>/dev/null)" != "$STORYLINE_ID" ]; then rm -rf "$ROOT/apps/storefront/.next"; fi
+  mkdir -p "$LOGS"; echo "$STORYLINE_ID" > "$last"
   start_svc storefront "$SP" "http://localhost:$SP/.well-known/ucp" apps/storefront pnpm exec next dev -p "$SP"
 fi
 # MCP (apps/mcp) is a stdio server with no listening port: nothing to start (slot port $MP is reserved).

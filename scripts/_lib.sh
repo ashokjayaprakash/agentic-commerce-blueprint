@@ -39,7 +39,7 @@ env_for() {
   export AGENTIC_UCP_BASE_URL="http://localhost:$BP" UCP_AGENT_HEADER="profile=\"http://localhost:$SP/.well-known/ucp\""
   export NEXT_PUBLIC_DEFAULT_REGION=$(node -p "require('$ROOT/storylines/$STORYLINE_ID/storyline.json').region.countries[0]")
   if [ "$1" = backend ]; then export PORT=$BP; else export PORT=$SP; fi
-  if [ "$SLOT" != 0 ]; then
+  if [ "$SLOT" != 0 ] || [ "$STORYLINE_ID" != fashion-eur ]; then
     local k; k=$(pub_key); [ -n "$k" ] && export NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY="$k"
   fi
   return 0
@@ -49,7 +49,7 @@ db_user() { local u; u=$(grep '^DATABASE_URL=' "$MAIN/apps/backend/.env" | sed -
 psql_db() { docker exec "$PG" psql -U "$(db_user)" -d "$1" -tAc "$2"; }
 # Publishable key of this slot's DB (never printed by callers).
 pub_key() {
-  if [ "$SLOT" = 0 ]; then grep '^NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=' "$MAIN/apps/storefront/.env" | cut -d= -f2-
+  if [ "$SLOT" = 0 ] && [ "$STORYLINE_ID" = fashion-eur ]; then grep '^NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=' "$MAIN/apps/storefront/.env" | cut -d= -f2-
   else psql_db "$DB" "select token from api_key where type='publishable' and revoked_at is null limit 1" 2>/dev/null || true; fi
 }
 

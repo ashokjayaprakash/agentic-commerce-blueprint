@@ -9,6 +9,9 @@ m() { echo "→ $*"; ( env_for backend; cd "$ROOT/apps/backend"; pnpm exec medus
 x() { m exec "./src/scripts/$1.ts"; }
 m db:migrate
 for s in better-auth-migrate seed-agent-clients seed-policy-caps; do x $s; done
+# Local admin for Medusa Admin (http://localhost:<backend port>/app); test credentials, local only.
+docker exec "$PG" psql -U "$(db_user)" -d "$DB" -tAc "select 1 from \"user\" where email='admin@act.local' and deleted_at is null" | grep -q 1 \
+  || m user -e admin@act.local -p act-admin-local
 if [ "$(code "http://localhost:$BP/health")" != 200 ]; then "$(dirname "$0")/act-run" backend; fi
 i=0; until grep -q '\[Search\] Seeded "product"' "$LOGS/backend.log" 2>/dev/null; do
   i=$((i+1)); [ $i -gt 90 ] && { echo "(search seed line not seen; continuing)"; break; }; sleep 1; done
