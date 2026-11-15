@@ -380,3 +380,15 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   `mandate.periodDays`), `storylines/kirana-inr/storyline.json`, new `apps/backend/src/lib/restock/settings.ts`.
 - Checks: backend `tsc` clean apart from the known baseline errors.
 - Open: callers still read `storyline.restock` directly; G3 (lane 1) moves them to `getRestockSettings`.
+
+## G1 — Distributor data (2026-11-15)
+
+- Changed: `storylines/kirana-inr/fixtures/distributors/{sri-balaji,chennai-wholesale}.json` (replace `distributors.json`;
+  persona, terms, credit days, `approval {requiresApproval, approvalTimeoutSec}`, per sku `listPrice/floorPrice/deliveryDays/stock/scheme`,
+  Chennai `truckPrice/truckDays` and `upsell`), new `fixtures/merchant-agent.json` (merchant persona, LLM timeout, speech phrases),
+  `apps/backend/src/lib/restock/fixtures.ts` (loads the folder; old `agentDistributor`/`humanDistributor` removed, callers move in G3),
+  `apps/backend/src/scripts/seed-storyline.ts` (logs the distributors it loaded).
+- Check: `STORYLINE=kirana-inr act seed` on slot 2 -> `distributors loaded: chennai-wholesale, sri-balaji`.
+- Decisions: Sri Balaji's list prices (255 / 177 / 2700) and floors (252 / 175 / 2670) are above Chennai's list (250 / 174 / 2650) for every item; stock small (20 / 40 / 3).
+  Chennai floors: atta 244, oil 168, sugar 2520. Tea upsell has a base `listPrice` 135 (data) with 8% off.
+- Open: the backend engine still imports the old helpers until G3 (backend does not run correctly between G1 and G3).
