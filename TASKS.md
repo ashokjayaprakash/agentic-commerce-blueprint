@@ -18,7 +18,9 @@
 
 - **Per task and per gate:** quick sanity only: `scripts/act smoke` (V3-V10) on the task's slot, plus `scripts/act test`
   when backend code changed. No browser flows, no extra checks.
-- **Once, at the end (E1):** the full checklist V1-V20, including V11-V14 (browser purchase and return, PDA, spend).
+- **Once, at the end (E1):** the full checklist V1-V20, including V11, V12 and V14 (browser purchase and return, spend).
+- **PDA (V13, H3) is out of scope for now** (user direction): no PDA runs, no PDA changes. The `pda-local` registry
+  entry and the skill's PDA section stay as documentation only.
 - The "Done when" lines below describe intent; until E1, satisfy them with the quick sanity above.
 
 ### 0.2 Conventions
