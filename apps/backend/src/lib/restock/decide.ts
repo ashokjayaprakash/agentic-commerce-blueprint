@@ -131,6 +131,7 @@ export function decideUpsell(
     qty: up.qty,
     unit_price: up.unit_price,
     total,
+    days_left: up.daysLeft,
     accepted: reasons.length === 0,
     reason: reasons.length ? `Declined: ${reasons.join(" and ")}` : "Within reorder days and the weekly limit",
   }
@@ -161,14 +162,23 @@ export function checkMandate(
   }
 }
 
-/** Summary text (screen) and speech (Soundbox) for a finished run. */
+const ONES = ["zero", "one", "two", "three", "four", "five"]
+
+/** "Gold Winner sunflower oil 1 L" -> "Gold Winner"; "Sugar" -> "sugar"; "Aashirvaad atta 5 kg" -> "Aashirvaad atta". */
+const spoken = (title: string): string => {
+  const name = title.replace(/\s+\d+(\.\d+)?\s?(kg|g|l|ml)$/i, "").replace(/\s+sunflower oil$/i, "")
+  return name.includes(" ") ? name : name.toLowerCase()
+}
+
+const plural = (n: number, unit: string) => (n === 1 ? unit : /(ch|sh|s|x)$/.test(unit) ? `${unit}es` : `${unit}s`)
+
+/** Summary text (screen) and speech (Soundbox) for a finished run. The speech is the PRD line, built from the numbers. */
 export function summarize(
   decisions: Decision[],
   upsell: UpsellDecision | undefined,
   total: number
 ): { text: string; speech: string } {
   const unit = (d: Decision) => (d.unit === "unit" ? "" : ` ${d.unit}`)
-  const day = (d: Decision) => (d.delivery_days <= 1 ? "naalaikku" : `${d.delivery_days} naal-la`)
   const lines = decisions.map((d) => {
     const free = d.free_qty ? ` (+${d.free_qty} free)` : ""
     return `${d.title} ${d.qty}${unit(d)}${free} from ${d.distributor_name}: ${rupees(d.line_total)}, ${dayWord(d.delivery_days)}`
@@ -181,18 +191,23 @@ export function summarize(
   ]
     .filter(Boolean)
     .join("\n")
-  const spoken = decisions.map((d) => {
-    const free = d.free_qty ? ` plus ${d.free_qty} free` : ""
-    return `${d.title} ${d.qty}${unit(d)}${free} ${d.distributor_name}-ta ${d.line_total} rupees, ${day(d)}`
+
+  const groups = new Map<string, Decision[]>()
+  for (const d of decisions) groups.set(d.distributor_id, [...(groups.get(d.distributor_id) ?? []), d])
+  const parts = [...groups.values()].map((ds) => {
+    const items = ds.map((d) => `${spoken(d.title)} ${d.qty}${d.unit === "unit" ? "" : ` ${plural(d.qty, d.unit)}`}`).join(" and ")
+    const name = ds[0].distributor_name.replace(/\s+(Traders|Agent)$/i, "")
+    const sum = ds.reduce((n, d) => n + d.line_total, 0)
+    const when = ds.length === 1 && !ds[0].saving ? ` ${dayWord(ds[0].delivery_days)}` : ""
+    const credit = ds.every((d) => d.credit_days > 0) ? " on credit" : ""
+    const free = ds.filter((d) => d.free_qty).map((d) => `with ${ONES[d.free_qty] ?? d.free_qty} free`)
+    const trucks = ds
+      .filter((d) => d.saving > 0)
+      .map((d) => `${spoken(d.title)} comes on the ${d.delivery_days}-day truck and saves ${rupees(d.saving)}`)
+    return `${items} from ${name}${when}, ${rupees(sum)}${credit}${free.length ? `, ${free.join(", ")}` : ""}${trucks.length ? `; ${trucks.join("; ")}` : ""}.`
   })
-  const speech = [
-    ...spoken,
-    saving ? `Saving ${saving} rupees.` : "",
-    upsell && !upsell.accepted ? `${upsell.title} offer venaam, stock irukku.` : "",
-    `Total ${Math.round(total)} rupees. Order pannattuma?`,
-  ]
-    .filter(Boolean)
-    .join(". ")
-    .replace(/\.\./g, ".")
+  const teaWord = upsell?.title.replace(/\s+\d+(\.\d+)?\s?(kg|g|l|ml)$/i, "").split(/\s+/).at(-1)
+  const skipped = upsell && !upsell.accepted ? ` I skipped the ${teaWord} offer; you have ${upsell.days_left} days of stock.` : ""
+  const speech = `${parts.join(" ")} Total ${rupees(total)}, within your weekly limit.${skipped} Order pannattuma?`
   return { text, speech }
 }

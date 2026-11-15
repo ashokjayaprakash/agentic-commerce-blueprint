@@ -3,8 +3,22 @@
 set -euo pipefail
 . "$(dirname "$0")/_lib.sh"
 mkdir -p "$LOGS"
-docker exec "$PG" psql -U "$(db_user)" -d postgres -tAc "select 1 from pg_database where datname='$DB'" | grep -q 1 \
-  || docker exec "$PG" createdb -U "$(db_user)" "$DB"
+# A storyline DB seeded from other fixtures (or by an older seed) is dropped and recreated: this slot's DB only.
+fixture_hash() { ( cd "$ROOT/storylines/$STORYLINE_ID" && find . -type f | sort | xargs shasum; shasum "$ROOT/apps/backend/src/scripts/seed-storyline.ts" ) | shasum | cut -d' ' -f1; }
+recreate_db() {
+  echo "→ $1: dropping and recreating $DB (this slot's $STORYLINE_ID database only)"
+  "$(dirname "$0")/act-run" stop >/dev/null 2>&1 || true
+  docker exec "$PG" dropdb -U "$(db_user)" --force --if-exists "$DB"
+  docker exec "$PG" createdb -U "$(db_user)" "$DB"
+  rm -f "$LOGS/seed-$DB.hash"
+}
+HASHFILE="$LOGS/seed-$DB.hash"
+storyline_seed=false; [ -f "$ROOT/storylines/$STORYLINE_ID/fixtures/catalog.json" ] && storyline_seed=true
+if docker exec "$PG" psql -U "$(db_user)" -d postgres -tAc "select 1 from pg_database where datname='$DB'" | grep -q 1; then
+  if $storyline_seed && [ "$(cat "$HASHFILE" 2>/dev/null)" != "$(fixture_hash)" ]; then recreate_db "fixtures changed or database not seeded by this version"; fi
+else
+  docker exec "$PG" createdb -U "$(db_user)" "$DB"
+fi
 m() { echo "→ $*"; ( env_for backend; cd "$ROOT/apps/backend"; pnpm exec medusa "$@" ) > "$LOGS/seed.log" 2>&1 || { echo "✗ failed: $*; tail $LOGS/seed.log" >&2; exit 1; }; }
 x() { m exec "./src/scripts/$1.ts"; }
 m db:migrate
@@ -15,6 +29,13 @@ docker exec "$PG" psql -U "$(db_user)" -d "$DB" -tAc "select 1 from \"user\" whe
 if [ "$(code "http://localhost:$BP/health")" != 200 ]; then "$(dirname "$0")/act-run" backend; fi
 i=0; until grep -q '\[Search\] Seeded "product"' "$LOGS/backend.log" 2>/dev/null; do
   i=$((i+1)); [ $i -gt 90 ] && { echo "(search seed line not seen; continuing)"; break; }; sleep 1; done
-if [ -f "$ROOT/storylines/$STORYLINE_ID/fixtures/catalog.json" ]; then x seed-storyline
+if $storyline_seed; then
+  if ! ( x seed-storyline ) 2>/dev/null; then
+    if grep -q "already exists" "$LOGS/seed.log" && [ -z "${ACT_SEED_RETRY:-}" ]; then
+      recreate_db "seed hit existing data"; ACT_SEED_RETRY=1 exec "$0"
+    fi
+    echo "✗ failed: seed-storyline; tail $LOGS/seed.log" >&2; exit 1
+  fi
+  fixture_hash > "$HASHFILE"
 else for s in seed-demo-products seed-mira-catalog seed-demo-customer seed-return-orders; do x $s; done; fi
 echo "seeded $DB"

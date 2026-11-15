@@ -15,7 +15,12 @@ import {
   type CartView,
   type ToolEvent,
 } from "./bill"
-import { ChatPanel, type RestockCard, type ThreadItem } from "./chat-panel"
+import {
+  ChatPanel,
+  type RestockCard,
+  type RestockRun,
+  type ThreadItem,
+} from "./chat-panel"
 import { Device, type Phase, type StatusMode } from "./device"
 import "./counter.css"
 
@@ -156,6 +161,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const [micReady, setMicReady] = useState(true)
   const [timer, setTimer] = useState("00:00")
   const [paidMinor, setPaidMinor] = useState(0)
+  const [autoReplyA, setAutoReplyA] = useState(true)
 
   // Refs mirror state so event handlers and key listeners always see the latest values.
   const billRef = useRef<Bill>(emptyBill)
@@ -172,6 +178,8 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const demoRun = useRef(0)
   const flown = useRef(new Set<string>())
   const t0 = useRef(0)
+  const restockRef = useRef<RestockCard | null>(null)
+  const autoReplyRef = useRef(true)
 
   const setBill = (b: Bill) => {
     billRef.current = b
@@ -188,6 +196,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const setWait = (w: boolean) => {
     waitingRef.current = w
     setWaiting(w)
+  }
+  const setRestockCard = (c: RestockCard | null) => {
+    restockRef.current = c
+    setRestock(c)
   }
   const setCheckoutBoth = (c: { id: string; total: number } | null) => {
     checkoutRef.current = c
@@ -275,6 +287,12 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     [room, push, event]
   )
 
+  // The restock card follows the run: from the worker's kc.events and from the page's own polling.
+  const applyRun = useRef((run: RestockRun) => {
+    const card = restockRef.current
+    if (card) setRestockCard({ ...card, state: "running", run, message: undefined })
+  })
+
   // Room data and transcripts.
   useEffect(() => {
     const onData = (
@@ -284,15 +302,19 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       topic?: string
     ) => {
       if (topic !== TOPIC_EVENTS) return
-      let ev: ToolEvent
+      let ev: ToolEvent | { type: "restock"; run: RestockRun }
       try {
-        ev = JSON.parse(new TextDecoder().decode(payload)) as ToolEvent
+        ev = JSON.parse(new TextDecoder().decode(payload)) as typeof ev
       } catch {
         return
       }
       if ((ev as { type: string }).type === "stage") {
         workerVoiceRef.current = true
         if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+        return
+      }
+      if (ev.type === "restock") {
+        applyRun.current(ev.run)
         return
       }
       if (ev.type !== "tool") return
@@ -342,9 +364,15 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       const id = `seg-${attrs["lk.segment_id"] ?? uid()}`
       const isUser = Boolean(attrs["lk.transcribed_track_id"])
       setThread((t) => {
-        const at = t.findIndex((x) => x.id === id)
+        // The same segment id grows while streaming; a different text is a new reply and gets its own bubble.
+        const at = t.findIndex(
+          (x) =>
+            x.id === id &&
+            x.kind === "msg" &&
+            (text.startsWith(x.text) || x.text.startsWith(text))
+        )
         const item: ThreadItem = {
-          id,
+          id: at < 0 && t.some((x) => x.id === id) ? `${id}-${uid()}` : id,
           kind: "msg",
           role: isUser ? "customer" : "agent",
           label: isUser ? "CUSTOMER · VOICE" : "SOUNDBOX AGENT",
@@ -373,16 +401,22 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   }, [room])
 
   // Greeting, clock, and the lost-sales count from the forecast.
+  const greeted = useRef(false)
   useEffect(() => {
-    event("Customer at the counter")
-    push({
-      id: uid(),
-      kind: "msg",
-      role: "agent",
-      label: "SOUNDBOX AGENT",
-      text: "Vanakkam! Murugan Stores. Enna venum?",
-    })
+    // Said once per page load (strict mode runs effects twice in dev); the agent itself never greets.
+    if (!greeted.current) {
+      greeted.current = true
+      event("Customer at the counter")
+      push({
+        id: uid(),
+        kind: "msg",
+        role: "agent",
+        label: "SOUNDBOX AGENT",
+        text: "Vanakkam! Murugan Stores. Enna venum?",
+      })
+    }
     void loadForecast().then((items) => setLost(aashirvaadLost(items)))
+    t0.current = Date.now()
     const clock = setInterval(() => {
       const s = Math.floor((Date.now() - t0.current) / 1000)
       setTimer(
@@ -402,6 +436,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       void fly(l.state === "ok" ? `+ ${l.name}` : l.name, `kcline-${l.key}`)
     }
   }, [bill])
+
+  useEffect(() => {
+    autoReplyRef.current = autoReplyA
+  }, [autoReplyA])
 
   // Browser voice off cancels speech.
   useEffect(() => {
@@ -492,7 +530,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
         args: '"Aashirvaad atta 5 kg"',
         result: `${count} asked this week`,
       })
-      setRestock({ count, state: "idle" })
+      setRestockCard({ count, state: "idle" })
     } finally {
       setPaying(false)
       busy.current = false
@@ -500,21 +538,46 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   }, [event, push, sendUi, agentSay])
 
   const runRestock = useCallback(async () => {
-    setRestock((r) => (r ? { ...r, state: "running" } : r))
-    const res = await post({ action: "restock" })
-    setRestock((r) =>
-      r
-        ? res.ok
-          ? { ...r, state: "started", message: "Restock check started." }
-          : {
-              ...r,
-              state: "unavailable",
-              message:
-                "Restock check not available yet; open the admin Restock page.",
-            }
-        : r
-    )
-  }, [])
+    const card = restockRef.current
+    if (!card || card.state === "running") return
+    setRestockCard({ ...card, state: "running", message: undefined })
+    const res = await post({ action: "restock", autoReplyA: autoReplyRef.current })
+    const runId = String(res.data.run_id ?? "")
+    if (!res.ok || !runId) {
+      setRestockCard({
+        ...card,
+        state: "failed",
+        message: `Restock check failed: ${String(res.data.error ?? res.status)}`,
+      })
+      return
+    }
+    sendUi("restock_started", { run_id: runId })
+    // The worker speaks the summary; this poll keeps the card right when voice is off or the worker is down.
+    for (let i = 0; i < 120; i++) {
+      await wait(1500)
+      const cur = restockRef.current
+      if (!cur || (cur.run && cur.run.run_id !== runId)) return
+      const r = await fetch(`/api/counter?action=restock&run_id=${runId}`)
+      if (!r.ok) continue
+      const run = (await r.json()) as RestockRun
+      applyRun.current(run)
+      if (["awaiting_approval", "placed", "cancelled"].includes(run.status))
+        return
+    }
+  }, [sendUi])
+
+  const approve = useCallback(async () => {
+    const run = restockRef.current?.run
+    if (!run) return
+    const res = await post({ action: "approve", run_id: run.run_id })
+    if (!res.ok) {
+      event(`Approve failed: ${String(res.data.error ?? res.status)}`, false)
+      return
+    }
+    applyRun.current(res.data as unknown as RestockRun)
+    sendUi("restock_placed")
+    event("Restock approved: purchase orders placed", true)
+  }, [event, sendUi])
 
   const newBill = useCallback(() => {
     const co = checkoutRef.current
@@ -526,7 +589,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     setCheckoutBoth(null)
     setPhase("shopping")
     setQrImage("")
-    setRestock(null)
+    setRestockCard(null)
     setPaidMinor(0)
     setWait(false)
     setLatency("–")
@@ -544,6 +607,16 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     t0.current = Date.now()
   }, [sendUi, event, push])
 
+  /** Reset data: backend demo reset, then a fresh bill. */
+  const resetData = useCallback(async () => {
+    demoRun.current += 1
+    setDemo(false)
+    const res = await post({ action: "reset" })
+    newBill()
+    setLost(aashirvaadLost(await loadForecast()))
+    event(res.ok ? "Demo data reset" : "Reset failed", res.ok)
+  }, [newBill, event])
+
   const pick = useCallback(
     (n: number) => {
       if (phaseRef.current !== "shopping" || !hasOpenChoice(billRef.current))
@@ -560,10 +633,17 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     if (heldRef.current || phaseRef.current !== "shopping") return
     heldRef.current = true
     setHeld(true)
+    // Stop the browser voice before the mic opens, or the agent hears itself.
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+    setSpeaking(false)
     try {
       const lp = room.localParticipant
-      if (!micPub.current) micPub.current = await lp.setMicrophoneEnabled(true)
+      if (!micPub.current)
+        micPub.current = await lp.setMicrophoneEnabled(true, {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        })
       else await micPub.current.unmute()
       setMicReady(true)
       if (!heldRef.current) await micPub.current?.mute()
@@ -669,6 +749,23 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     await confirm()
     await wait(3000)
     if (demoRun.current === run) await pay()
+    // Run restock check, wait for the summary, then the owner says "Aamaa" (the card's Approve is the fallback).
+    if (demoRun.current !== run || phaseRef.current !== "paid") return setDemo(false)
+    await wait(1500)
+    void runRestock()
+    const start = Date.now()
+    while (
+      demoRun.current === run &&
+      restockRef.current?.run?.status !== "awaiting_approval" &&
+      Date.now() - start < 120000
+    )
+      await wait(500)
+    if (demoRun.current === run && restockRef.current?.run?.status === "awaiting_approval") {
+      await wait(8000) // let the summary be read out
+      send("Aamaa", "OWNER · VOICE")
+      await wait(6000)
+      if (restockRef.current?.run?.status === "awaiting_approval") await approve()
+    }
     if (demoRun.current === run) setDemo(false)
   }
 
@@ -711,6 +808,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
           <Switch on={dark} label="Dark screen" set={setDark} />
           <Switch on={voiceOn} label="Voice" set={setVoiceOn} />
           <Switch on={debug} label="Debug" set={setDebug} />
+          <Switch on={autoReplyA} label="A auto-reply" set={setAutoReplyA} />
+          <button className="rst" onClick={() => void resetData()}>
+            Reset data
+          </button>
           <button
             className="play"
             aria-pressed={demo}
@@ -764,6 +865,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
           onSend={(t) => send(t)}
           onRestart={newBill}
           onRestock={() => void runRestock()}
+          onApprove={() => void approve()}
         />
       </div>
     </div>

@@ -61,6 +61,19 @@ export type KcState = {
   /** Options offered for an item that needs a choice (a digit or brand picks one). */
   choice?: Match[]
   lastQty: number
+  /** The restock run the counter card started: `awaiting` once it reached awaiting_approval (then "Aamaa" approves). */
+  restock?: { runId: string; awaiting: boolean }
+}
+
+/** The part of a restock run view the page and the speech need (the full view is too big for a data message). */
+export type RestockRun = {
+  run_id: string
+  status: string
+  summary_text: string | null
+  summary_speech: string | null
+  distributor_a_url: string | null
+  result: { totals?: { total: number; saving: number } } | null
+  purchase_orders: Array<{ distributor_id: string; total: number; status: string }>
 }
 
 export type ToolEvent = {
@@ -257,6 +270,9 @@ export class Counter {
       "i",
     )
     if (isSize.test(item)) qty = 1
+    // Likewise when the model dropped the size from the item text but the pack is that size ("atta 5 kg" -> qty 5).
+    const packs = [...stock.matches, ...(stock.substitute ? [stock.substitute] : [])]
+    if (packs.some((m) => isSize.test(m.title) || isSize.test(m.unit ?? ""))) qty = 1
     this.state.lastQty = qty
     this.state.substitute = undefined
     this.state.choice = undefined
@@ -291,9 +307,35 @@ export class Counter {
     return (await call("GET", `/merchant/forecast${q}`)).data
   }
 
-  /** Stub until F6 wires `POST /merchant/restock/:runId/approve`. */
-  async approve_restock() {
-    return { available: false, message: "approve_restock is not available yet" }
+  /** The run view from `GET /merchant/restock/:runId`, trimmed to what the page needs. */
+  async get_restock(runId: string): Promise<RestockRun> {
+    const r = (await call("GET", `/merchant/restock/${runId}`))
+      .data as unknown as RestockRun
+    return {
+      run_id: r.run_id,
+      status: r.status,
+      summary_text: r.summary_text,
+      summary_speech: r.summary_speech,
+      distributor_a_url: r.distributor_a_url,
+      result: r.result && { totals: r.result.totals },
+      purchase_orders: r.purchase_orders.map((p) => ({
+        distributor_id: p.distributor_id,
+        total: p.total,
+        status: p.status,
+      })),
+    }
+  }
+
+  /** Owner said yes ("Aamaa"): `POST /merchant/restock/:runId/approve` places the purchase orders. */
+  async approve_restock({ utterance }: { utterance?: string }) {
+    const run = this.state.restock
+    if (!run) throw new ApiError(400, "There is no restock order waiting for approval.")
+    const res = await call("POST", `/merchant/restock/${run.runId}/approve`, {
+      body: utterance ? { utterance } : {},
+    })
+    this.state.restock = undefined
+    const r = res.data as unknown as RestockRun
+    return { status: r.status, total: r.result?.totals?.total, purchase_orders: r.purchase_orders }
   }
 
   /** Run a tool by name; errors become `{error}` results so the model (and the page) can see them. Publishes `kc.events`. */

@@ -33,13 +33,44 @@ const fail = (error: unknown) => {
   )
 }
 
-/** GET ?action=forecast -> the merchant forecast (lost sales this week, days of stock left). */
+type RunView = {
+  run_id: string
+  status: string
+  summary_text: string | null
+  summary_speech: string | null
+  distributor_a_url: string | null
+  result: { totals?: { total: number; saving: number } } | null
+  purchase_orders: Array<{ distributor_id: string; total: number; status: string }>
+}
+
+/** The part of a restock run view the counter card shows. */
+const slimRun = (r: RunView) => ({
+  run_id: r.run_id,
+  status: r.status,
+  summary_text: r.summary_text,
+  summary_speech: r.summary_speech,
+  distributor_a_url: r.distributor_a_url,
+  result: r.result && { totals: r.result.totals },
+  purchase_orders: r.purchase_orders.map((p) => ({
+    distributor_id: p.distributor_id,
+    total: p.total,
+    status: p.status,
+  })),
+})
+
+/** GET ?action=forecast -> the merchant forecast; ?action=restock&run_id=... -> that restock run. */
 export async function GET(req: NextRequest) {
-  if (req.nextUrl.searchParams.get("action") !== "forecast") {
-    return NextResponse.json({ error: "unknown action" }, { status: 400 })
-  }
+  const action = req.nextUrl.searchParams.get("action")
   try {
-    return NextResponse.json((await ucpGet("/merchant/forecast")).data)
+    if (action === "forecast")
+      return NextResponse.json((await ucpGet("/merchant/forecast")).data)
+    if (action === "restock") {
+      const id = encodeURIComponent(req.nextUrl.searchParams.get("run_id") ?? "")
+      return NextResponse.json(
+        slimRun((await ucpGet(`/merchant/restock/${id}`)).data as RunView)
+      )
+    }
+    return NextResponse.json({ error: "unknown action" }, { status: 400 })
   } catch (error) {
     return fail(error)
   }
@@ -50,6 +81,8 @@ export async function POST(req: NextRequest) {
     action?: string
     lines?: Line[]
     checkout_id?: string
+    run_id?: string
+    autoReplyA?: boolean
   }
   try {
     switch (body.action) {
@@ -111,8 +144,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ cancelled: true })
       }
       case "restock":
-        return NextResponse.json((await ucpPost("/merchant/restock", { autoReplyA: true })).data)
-      case "reset": // Reset data (the page button lands with F7)
+        return NextResponse.json(
+          (await ucpPost("/merchant/restock", { autoReplyA: body.autoReplyA ?? true })).data
+        )
+      case "approve": // the card's Approve button (voice approval goes through the worker)
+        return NextResponse.json(
+          slimRun(
+            (await ucpPost(
+              `/merchant/restock/${encodeURIComponent(body.run_id ?? "")}/approve`,
+              {}
+            )).data as RunView
+          )
+        )
+      case "reset": // Reset data button
         return NextResponse.json((await ucpPost("/merchant/demo/reset", {})).data)
       default:
         return NextResponse.json({ error: "unknown action" }, { status: 400 })

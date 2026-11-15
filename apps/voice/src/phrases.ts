@@ -8,6 +8,7 @@ export type PhraseAction =
   | { kind: "decline" }
   | { kind: "accept"; match: Match }
   | { kind: "pick"; match: Match }
+  | { kind: "approve" }
 
 const normalise = (text: string) =>
   ` ${text
@@ -32,6 +33,9 @@ export const matchPhrase = (
 ): PhraseAction | null => {
   const { yesWords, billWords, removeWords } = storyline.voice
   const padded = normalise(text)
+
+  // A yes while the restock summary waits for approval places the orders.
+  if (state.restock?.awaiting && hasAny(padded, yesWords)) return { kind: "approve" }
 
   // A digit or brand while a choice is open picks that option.
   if (state.choice?.length) {
