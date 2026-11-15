@@ -2,20 +2,23 @@
 # check: lint and tsc for both apps against the baselines (exit 0 at or under baseline)
 set -euo pipefail
 . "$(dirname "$0")/_lib.sh"
-fail=0
+fail=0; mkdir -p "$LOGS"
 errs() { sed -nE 's/.*\(([0-9]+) errors?,.*/\1/p' | tail -1; }
+# report <label> <errors|""> <rc> <max> <baseline-note>: ✗ if over max, or non-zero exit with no parsed count
+report() {
+  if [ -z "$2" ] && [ "$3" -ne 0 ]; then echo "✗ $1 (exit $3, no error count; see $LOGS/check-*.log)"; fail=1
+  elif [ "${2:-0}" -le "$4" ]; then echo "✓ $1 (${2:-0} errors$5)"
+  else echo "✗ $1 ($2 errors > $4)"; fail=1; fi
+}
 cd "$ROOT/apps/backend"
-if ( env_for backend; pnpm lint ) > /tmp/act-be-lint.log 2>&1; then echo "✓ backend lint (0 errors)"; else echo "✗ backend lint (see /tmp/act-be-lint.log)"; fail=1; fi
+if ( env_for backend; pnpm lint ) > "$LOGS/check-be-lint.log" 2>&1; then echo "✓ backend lint (0 errors)"; else echo "✗ backend lint (see $LOGS/check-be-lint.log)"; fail=1; fi
 cd "$ROOT/apps/storefront"
-( pnpm lint > /tmp/act-sf-lint.log 2>&1 ) || true
-n=$(errs < /tmp/act-sf-lint.log); n=${n:-0}
-[ "$n" -le 16 ] && echo "✓ storefront lint ($n errors, baseline 16)" || { echo "✗ storefront lint ($n errors > 16)"; fail=1; }
-( pnpm exec tsc --noEmit > /tmp/act-sf-tsc.log 2>&1 ) || true
-n=$(grep -c 'error TS' /tmp/act-sf-tsc.log || true)
-[ "$n" -eq 0 ] && echo "✓ storefront tsc (0 errors)" || { echo "✗ storefront tsc ($n errors)"; fail=1; }
+rc=0; pnpm lint > "$LOGS/check-sf-lint.log" 2>&1 || rc=$?
+report "storefront lint" "$(errs < "$LOGS/check-sf-lint.log")" $rc 16 ", baseline 16"
+rc=0; pnpm exec tsc --noEmit > "$LOGS/check-sf-tsc.log" 2>&1 || rc=$?
+report "storefront tsc" "$(grep -c 'error TS' "$LOGS/check-sf-tsc.log" | grep -v '^0$' || true)" $rc 0 ""
 git -C "$ROOT" checkout -- apps/storefront/tsconfig.tsbuildinfo 2>/dev/null || true
 cd "$ROOT/apps/backend"
-( pnpm exec tsc --noEmit > /tmp/act-be-tsc.log 2>&1 ) || true
-n=$(grep -c 'error TS' /tmp/act-be-tsc.log || true)
-[ "$n" -le 4 ] && echo "✓ backend tsc ($n errors, baseline 4)" || { echo "✗ backend tsc ($n errors > 4)"; fail=1; }
+rc=0; pnpm exec tsc --noEmit > "$LOGS/check-be-tsc.log" 2>&1 || rc=$?
+report "backend tsc" "$(grep -c 'error TS' "$LOGS/check-be-tsc.log" | grep -v '^0$' || true)" $rc 4 ", baseline 4"
 exit $fail

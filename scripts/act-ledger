@@ -22,6 +22,8 @@ try { orch = new Set(JSON.parse(fs.readFileSync(path.join(root, '.factory/sessio
 
 // Collect files with their attribution rule.
 const files = []; // {file, kind: 'repo'|'sub'|'orch', id?}
+const ID_RE = /^(P\d+|AF|[A-E]\d+|[A-E]-gate)\b/i;
+const normId = (m) => /gate$/i.test(m) ? m[0].toUpperCase() + '-gate' : m.toUpperCase();
 const isRepoFolder = (f) => f === mainEnc || f.startsWith(mainEnc + '--worktrees-');
 let folders = [];
 try { folders = fs.readdirSync(projects); } catch {}
@@ -40,12 +42,16 @@ for (const folder of folders.sort()) {
       for (const s of subs.sort()) {
         if (!s.endsWith('.jsonl')) continue;
         const f = path.join(sd, s);
-        if (repo) { files.push({ file: f, kind: 'repo' }); continue; }
+        // Only subagents of this project's sessions: parent id (dir name) is an orchestrator session, or its folder is this repo.
+        if (!repo && !orch.has(e.name)) continue;
+        let id = null;
         try {
           const meta = JSON.parse(fs.readFileSync(f.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
-          const m = /^(P\d|[A-E]\d+)\b/.exec(meta.description || '');
-          if (m) files.push({ file: f, kind: 'sub', id: m[1] });
+          const m = ID_RE.exec(meta.description || '');
+          if (m) id = normId(m[1]);
         } catch {}
+        if (id) files.push({ file: f, kind: 'sub', id });
+        else if (repo) files.push({ file: f, kind: 'repo' });
       }
     }
   }
@@ -56,8 +62,8 @@ const groups = new Map(); // task\0model -> acc
 const task_of = (f, rec) => {
   if (f.kind === 'orch') return 'ORCH';
   if (f.kind === 'sub') return f.id;
-  const m = /^task\/([A-Z]\d+|P\d)(?:-|$)/.exec(rec.gitBranch || '');
-  return m ? m[1] : 'main';
+  const m = /^task\/(P\d+|AF|[A-E]\d+|[A-E]-gate)(?:-|$)/i.exec(rec.gitBranch || '');
+  return m ? normId(m[1]) : 'main';
 };
 
 async function scan(f) {
@@ -104,7 +110,7 @@ const cost = (g) => {
     for (let i = 1; i < g.ts.length; i++) { const d = g.ts[i] - g.ts[i - 1]; if (d <= 300000) active += d; }
     const first = g.ts[0], last = g.ts[g.ts.length - 1], c = cost(g);
     return {
-      task: g.task, phase: phaseOf(g.task), model: g.model, sessions: g.sess.size, requests: g.requests,
+      task: g.task, phase: phaseOf(g.task), model: g.model, sessions: g.sess.size, sess: g.sess, requests: g.requests,
       input: g.input, output: g.output, cache_read: g.cache_read, cache_write_5m: g.w5, cache_write_1h: g.w1,
       first: new Date(first).toISOString(), last: new Date(last).toISOString(),
       elapsed_min: +((last - first) / 60000).toFixed(1), active_min: +(active / 60000).toFixed(1),
@@ -113,7 +119,7 @@ const cost = (g) => {
   }).sort((a, b) => a.task.localeCompare(b.task, 'en', { numeric: true }) || a.model.localeCompare(b.model));
 
   fs.mkdirSync(path.join(root, '.factory'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.factory/ledger.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+  fs.writeFileSync(path.join(root, '.factory/ledger.jsonl'), rows.map(({ sess, ...r }) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
 
   const tok = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
   const usd = (n) => n == null ? 'n/a' : '$' + n.toFixed(2);
@@ -127,18 +133,20 @@ const cost = (g) => {
     return s;
   };
   const head = '| ' + ['', 'Requests', 'Input', 'Output', 'Cache read', 'Cache write', 'Active min', 'Cost'].join(' | ') + ' |\n|' + ' --- |'.repeat(8) + '\n';
-  const line = (label, s) => `| ${label} | ${s.requests} | ${tok(s.input)} | ${tok(s.output)} | ${tok(s.cache_read)} | ${tok(s.w)} | ${s.active.toFixed(1)} | ${s.na ? usd(null) + (s.cost ? ' + ' + usd(s.cost) : '') : usd(s.cost)} |\n`;
+  const line = (label, s, extra = '') => `| ${label} | ${s.requests} | ${tok(s.input)} | ${tok(s.output)} | ${tok(s.cache_read)} | ${tok(s.w)} | ${s.active.toFixed(1)} | ${extra}${s.na ? usd(null) + (s.cost ? ' + ' + usd(s.cost) : '') : usd(s.cost)} |\n`;
   const by = (k) => { const m = new Map(); for (const r of rows) { const v = r[k]; (m.get(v) || m.set(v, []).get(v)).push(r); } return m; };
 
   let md = '# Factory ledger\n\n';
   md += `Generated at ${new Date().toISOString()} (since ${since}) by \`scripts/act-ledger\`.\n\n`;
   md += '> Costs are estimates from `.factory/prices.json` at API list prices, not a bill. Authoritative usage is in the Anthropic Console / plan usage page. Unknown models show "n/a". Prompt-size price tiers are ignored.\n\n';
   md += '## Per task\n\n';
+  const headT = head.replace('| Cost |', '| Elapsed (min) | Sessions | Cost |').replace('--- |\n', '--- | --- | --- |\n');
+  const xline = (label, s, el, ns) => line(label, s, `${el} | ${ns} | `);
   for (const [t, rs] of by('task')) {
     const first = rs.map((r) => r.first).sort()[0], last = rs.map((r) => r.last).sort().pop();
-    md += `### ${t}\n\n${head}`;
-    for (const r of rs) md += line(r.model, sum([r]));
-    md += line('**Subtotal**', sum(rs));
+    md += `### ${t}\n\n${headT}`;
+    for (const r of rs) md += xline(r.model, sum([r]), r.elapsed_min, r.sessions);
+    md += xline('**Subtotal**', sum(rs), +((Date.parse(last) - Date.parse(first)) / 60000).toFixed(1), new Set(rs.flatMap((r) => [...r.sess])).size);
     md += `\nFirst ${first}, last ${last}.\n\n`;
   }
   md += '## Per phase\n\n' + head;

@@ -148,3 +148,13 @@ Services (stopped after the gate):
 - storefront → http://localhost:8000 · storyline=fashion-eur · slot=0 · branch=main
 - backend → http://localhost:9001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
 - storefront → http://localhost:8001 · storyline=fashion-eur · slot=1 · branch=scratch/gateA
+
+## AF — Phase A review fixes
+
+Date 2026-11-15. B-1/B-2 were already fixed on main.
+- Fixed: B-3, B-4 (`scripts/act-run`), B-5 (`scripts/_lib.sh`), B-6, B-7 (`scripts/act-check`), B-8/B-9, G-2
+  (`scripts/act-ledger`), B-10 (`format-on-edit.sh`), B-11 (CLAUDE.md, implementer agent; LEDGER.md stays unstaged),
+  B-12/B-13 (`no-push.sh`), G-1 (`settings.json`), G-3, G-5, G-7 (TASKS.md), M-1, M-3, B-14 (AGENTS.md), M-4 (boot-and-test).
+- Skipped: B-15, G-4, G-6, over-engineering notes.
+- Checks: `act check` exit 0 (baseline), `act test` 21 passed, `act ledger` shows Elapsed/Sessions, A-gate and AF rows;
+  no-push: commit message mentioning push 0, `git push` 2, `git -C x push` 2.

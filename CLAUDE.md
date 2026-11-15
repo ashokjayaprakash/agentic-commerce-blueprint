@@ -11,6 +11,7 @@ more. Don't write edge-case, negative or coverage tests, or new test suites, eve
 - **Never push.** Commit locally after the task's checks pass. Before committing, list every changed and untracked
   file you will include (docs too).
 - **Decisions:** when asking me to decide, explain each item in plain words, not bare codes (D5, V12, B3...).
+- **Ledger:** never stage `docs/LEDGER.md`; only the orchestrator commits it, at gates and E1.
 - **Commands:** use `scripts/act` (`act help`). Git hooks already run lint/format on commit; don't re-run what a hook ran.
 - **Services:** after starting any, end the message with one line per service:
   `<service> → http://localhost:<port> · storyline=<id> · slot=<n> · branch=<name>`.
