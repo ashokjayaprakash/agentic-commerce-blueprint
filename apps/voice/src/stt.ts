@@ -1,11 +1,22 @@
 import { type AudioFrame } from "@livekit/rtc-node"
-import { APIConnectionError, asLanguageCode, mergeFrames, stt, type APIConnectOptions, type AudioBuffer } from "@livekit/agents"
+import {
+  APIConnectionError,
+  asLanguageCode,
+  mergeFrames,
+  stt,
+  type APIConnectOptions,
+  type AudioBuffer,
+} from "@livekit/agents"
 
 const SAMPLE_RATE = 16000
 
 /** 16-bit mono PCM to a WAV file (what Ollama's `input_audio` expects). */
 const toWav = (frame: AudioFrame): Buffer => {
-  const pcm = Buffer.from(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength)
+  const pcm = Buffer.from(
+    frame.data.buffer,
+    frame.data.byteOffset,
+    frame.data.byteLength,
+  )
   const header = Buffer.alloc(44)
   header.write("RIFF", 0)
   header.writeUInt32LE(36 + pcm.length, 4)
@@ -43,7 +54,10 @@ export class GemmaSTT extends stt.STT {
     return "ollama"
   }
 
-  protected async _recognize(buffer: AudioBuffer, abortSignal?: AbortSignal): Promise<stt.SpeechEvent> {
+  protected async _recognize(
+    buffer: AudioBuffer,
+    abortSignal?: AbortSignal,
+  ): Promise<stt.SpeechEvent> {
     const frame = mergeFrames(buffer)
     const res = await fetch(`${this.opts.baseUrl}/chat/completions`, {
       method: "POST",
@@ -57,19 +71,38 @@ export class GemmaSTT extends stt.STT {
             role: "user",
             content: [
               { type: "text", text: this.opts.prompt },
-              { type: "input_audio", input_audio: { data: toWav(frame).toString("base64"), format: "wav" } },
+              {
+                type: "input_audio",
+                input_audio: {
+                  data: toWav(frame).toString("base64"),
+                  format: "wav",
+                },
+              },
             ],
           },
         ],
       }),
     })
-    if (!res.ok) throw new APIConnectionError({ message: `Ollama STT ${res.status}: ${await res.text()}` })
-    const body = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> }
+    if (!res.ok)
+      throw new APIConnectionError({
+        message: `Ollama STT ${res.status}: ${await res.text()}`,
+      })
+    const body = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>
+    }
     const text = (body.choices?.[0]?.message?.content ?? "").trim()
     const seconds = frame.samplesPerChannel / frame.sampleRate
     return {
       type: stt.SpeechEventType.FINAL_TRANSCRIPT,
-      alternatives: [{ text, language: asLanguageCode("ta"), startTime: 0, endTime: seconds, confidence: 1 }],
+      alternatives: [
+        {
+          text,
+          language: asLanguageCode("ta"),
+          startTime: 0,
+          endTime: seconds,
+          confidence: 1,
+        },
+      ],
     }
   }
 
@@ -83,7 +116,7 @@ class GemmaStream extends stt.SpeechStream {
 
   constructor(
     private readonly gemma: GemmaSTT,
-    connOptions?: APIConnectOptions
+    connOptions?: APIConnectOptions,
   ) {
     super(gemma, SAMPLE_RATE, connOptions)
   }

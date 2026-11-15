@@ -16,13 +16,16 @@ export type Match = {
 }
 
 export type StockResult = {
-  resolution: "ok" | "choice" | "out"
+  resolution: "ok" | "choice" | "out" | "none"
   matches: Match[]
   substitute?: Match
   confirm?: string
 }
 
-type UcpLine = { item: { id: string; title: string; price: number }; quantity: number }
+type UcpLine = {
+  item: { id: string; title: string; price: number }
+  quantity: number
+}
 type UcpResource = {
   id: string
   status?: string
@@ -36,7 +39,12 @@ export type CartView = {
   id: string
   status?: string
   currency: string
-  lines: Array<{ variant_id: string; title: string; quantity: number; unit_price: number }>
+  lines: Array<{
+    variant_id: string
+    title: string
+    quantity: number
+    unit_price: number
+  }>
   total: number
 }
 
@@ -54,7 +62,13 @@ export type KcState = {
   lastQty: number
 }
 
-export type ToolEvent = { type: "tool"; name: string; args: unknown; result: unknown; cart: CartView | null }
+export type ToolEvent = {
+  type: "tool"
+  name: string
+  args: unknown
+  result: unknown
+  cart: CartView | null
+}
 
 export const newState = (): KcState => ({ lastQty: 1 })
 
@@ -81,21 +95,31 @@ export type LineArg = { variant_id: string; quantity: number }
 export class Counter {
   constructor(
     readonly state: KcState,
-    private readonly publish: (event: ToolEvent) => void
+    private readonly publish: (event: ToolEvent) => void,
   ) {}
 
   private context() {
-    return { address_country: storyline.region.countries[0], currency: storyline.region.currencyCode }
+    return {
+      address_country: storyline.region.countries[0],
+      currency: storyline.region.currencyCode,
+    }
   }
 
   private requireCart(): Session {
-    if (!this.state.cart) throw new ApiError(400, "There is no bill yet; call create_cart first.")
+    if (!this.state.cart)
+      throw new ApiError(400, "There is no bill yet; call create_cart first.")
     return this.state.cart
   }
 
   async create_cart({ items = [] }: { items?: LineArg[] }) {
     const res = await call("POST", "/ucp/carts", {
-      body: { context: this.context(), line_items: items.map((l) => ({ item: { id: l.variant_id }, quantity: l.quantity })) },
+      body: {
+        context: this.context(),
+        line_items: items.map((l) => ({
+          item: { id: l.variant_id },
+          quantity: l.quantity,
+        })),
+      },
     })
     const cart = res.data as unknown as UcpResource
     if (!res.secret) throw new ApiError(502, "Cart could not be secured.")
@@ -105,26 +129,45 @@ export class Counter {
 
   /** Sets each given variant's quantity (0 removes it) on top of the current bill; creates the bill when none. */
   async update_cart({ items }: { items: LineArg[] }) {
-    if (!this.state.cart) return this.create_cart({ items: items.filter((l) => l.quantity > 0) })
+    if (!this.state.cart)
+      return this.create_cart({ items: items.filter((l) => l.quantity > 0) })
     const { id, secret } = this.state.cart
-    const current = (await call("GET", `/ucp/carts/${id}`, { secret })).data as unknown as UcpResource
-    const lines = new Map(current.line_items.map((l) => [l.item.id, l.quantity]))
-    for (const l of items) l.quantity > 0 ? lines.set(l.variant_id, l.quantity) : lines.delete(l.variant_id)
-    const line_items = [...lines].map(([variant, quantity]) => ({ item: { id: variant }, quantity }))
-    const cart = (await call("PUT", `/ucp/carts/${id}`, { body: { line_items }, secret })).data as unknown as UcpResource
+    const current = (await call("GET", `/ucp/carts/${id}`, { secret }))
+      .data as unknown as UcpResource
+    const lines = new Map(
+      current.line_items.map((l) => [l.item.id, l.quantity]),
+    )
+    for (const l of items)
+      l.quantity > 0
+        ? lines.set(l.variant_id, l.quantity)
+        : lines.delete(l.variant_id)
+    const line_items = [...lines].map(([variant, quantity]) => ({
+      item: { id: variant },
+      quantity,
+    }))
+    const cart = (
+      await call("PUT", `/ucp/carts/${id}`, { body: { line_items }, secret })
+    ).data as unknown as UcpResource
     return (this.state.cartView = view(cart))
   }
 
   async get_cart() {
     const { id, secret } = this.requireCart()
-    const cart = (await call("GET", `/ucp/carts/${id}`, { secret })).data as unknown as UcpResource
+    const cart = (await call("GET", `/ucp/carts/${id}`, { secret }))
+      .data as unknown as UcpResource
     return (this.state.cartView = view(cart))
   }
 
   async create_checkout() {
     const cart = this.state.cartView ?? (await this.get_cart())
     const res = await call("POST", "/ucp/checkout-sessions", {
-      body: { line_items: cart.lines.map((l) => ({ item: { id: l.variant_id }, quantity: l.quantity })), context: this.context() },
+      body: {
+        line_items: cart.lines.map((l) => ({
+          item: { id: l.variant_id },
+          quantity: l.quantity,
+        })),
+        context: this.context(),
+      },
     })
     if (!res.secret) throw new ApiError(502, "Checkout could not be secured.")
     const checkout = res.data as unknown as UcpResource
@@ -135,11 +178,24 @@ export class Counter {
   /** Customer paid: complete with the `manual` credential (same record the storefront's manual adapter builds). */
   async complete_checkout() {
     const session = this.state.checkout
-    if (!session) throw new ApiError(400, "There is no checkout to complete; call create_checkout first.")
-    const live = (await call("GET", `/ucp/checkout-sessions/${session.id}`, { secret: session.secret })).data as unknown as UcpResource
+    if (!session)
+      throw new ApiError(
+        400,
+        "There is no checkout to complete; call create_checkout first.",
+      )
+    const live = (
+      await call("GET", `/ucp/checkout-sessions/${session.id}`, {
+        secret: session.secret,
+      })
+    ).data as unknown as UcpResource
     const total = live.totals.find((t) => t.type === "total")?.amount ?? 0
     const nonce = randomUUID()
-    const record = { amount_minor: total, currency: live.currency, expires_at: Math.floor(Date.now() / 1000) + 1800, nonce }
+    const record = {
+      amount_minor: total,
+      currency: live.currency,
+      expires_at: Math.floor(Date.now() / 1000) + 1800,
+      nonce,
+    }
     const done = (
       await call("POST", `/ucp/checkout-sessions/${session.id}/complete`, {
         secret: session.secret,
@@ -152,13 +208,20 @@ export class Counter {
                 handler_id: "manual",
                 type: "manual",
                 selected: true,
-                credential: { type: "manual_payment_record", authorization: Buffer.from(JSON.stringify(record)).toString("base64") },
+                credential: {
+                  type: "manual_payment_record",
+                  authorization: Buffer.from(JSON.stringify(record)).toString(
+                    "base64",
+                  ),
+                },
               },
             ],
           },
         },
       })
-    ).data as unknown as UcpResource & { order?: { id: string; display_id?: number | null } }
+    ).data as unknown as UcpResource & {
+      order?: { id: string; display_id?: number | null }
+    }
     this.state.checkout = undefined
     this.state.cart = undefined
     this.state.cartView = undefined
@@ -168,13 +231,18 @@ export class Counter {
   async cancel_checkout() {
     const session = this.state.checkout
     if (!session) throw new ApiError(400, "There is no checkout to cancel.")
-    await call("POST", `/ucp/checkout-sessions/${session.id}/cancel`, { body: {}, secret: session.secret })
+    await call("POST", `/ucp/checkout-sessions/${session.id}/cancel`, {
+      body: {},
+      secret: session.secret,
+    })
     this.state.checkout = undefined
     return { cancelled: true }
   }
 
   async check_stock({ item, qty = 1 }: { item: string; qty?: number }) {
-    const stock = (await call("GET", `/merchant/stock?q=${encodeURIComponent(item)}`)).data as unknown as StockResult
+    const stock = (
+      await call("GET", `/merchant/stock?q=${encodeURIComponent(item)}`)
+    ).data as unknown as StockResult
     this.state.lastQty = qty
     this.state.substitute = undefined
     this.state.choice = undefined
@@ -184,13 +252,23 @@ export class Counter {
       // The lost sale is always logged here, never left to the model.
       const variant = stock.matches[0]?.variant_id
       if (variant) {
-        await this.invoke("log_lost_sale", { variant_id: variant, text: item, qty, substitute_variant_id: stock.substitute?.variant_id })
+        await this.invoke("log_lost_sale", {
+          variant_id: variant,
+          text: item,
+          qty,
+          substitute_variant_id: stock.substitute?.variant_id,
+        })
       }
     }
     return stock
   }
 
-  async log_lost_sale(args: { variant_id: string; text: string; qty: number; substitute_variant_id?: string }) {
+  async log_lost_sale(args: {
+    variant_id: string
+    text: string
+    qty: number
+    substitute_variant_id?: string
+  }) {
     return (await call("POST", "/merchant/lost-sales", { body: args })).data
   }
 
@@ -205,14 +283,25 @@ export class Counter {
   }
 
   /** Run a tool by name; errors become `{error}` results so the model (and the page) can see them. Publishes `kc.events`. */
-  async invoke(name: ToolName, args: Record<string, unknown>): Promise<unknown> {
+  async invoke(
+    name: ToolName,
+    args: Record<string, unknown>,
+  ): Promise<unknown> {
     let result: unknown
     try {
-      result = await (this[name] as (a: never) => Promise<unknown>)(args as never)
+      result = await (this[name] as (a: never) => Promise<unknown>)(
+        args as never,
+      )
     } catch (error) {
       result = { error: error instanceof Error ? error.message : String(error) }
     }
-    this.publish({ type: "tool", name, args, result, cart: this.state.cartView ?? null })
+    this.publish({
+      type: "tool",
+      name,
+      args,
+      result,
+      cart: this.state.cartView ?? null,
+    })
     return result
   }
 }

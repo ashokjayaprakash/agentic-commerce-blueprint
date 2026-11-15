@@ -2,7 +2,15 @@ import { defineAgent, llm, voice, type JobContext } from "@livekit/agents"
 import { RoomEvent } from "@livekit/rtc-node"
 import { z } from "zod"
 import { storyline } from "./config.js"
-import { Counter, newState, type KcState, type LineArg, type Match, type ToolEvent, type ToolName } from "./counter.js"
+import {
+  Counter,
+  newState,
+  type KcState,
+  type LineArg,
+  type Match,
+  type ToolEvent,
+  type ToolName,
+} from "./counter.js"
 import { buildModels } from "./models.js"
 import { matchPhrase, type PhraseAction } from "./phrases.js"
 
@@ -10,7 +18,11 @@ const TOPIC_EVENTS = "kc.events"
 const TOPIC_UI = "kc.ui"
 
 const money = (minor: number, currency: string) =>
-  new Intl.NumberFormat(storyline.region.locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100)
+  new Intl.NumberFormat(storyline.region.locale, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(minor / 100)
 
 const instructions = `${storyline.brand.persona}
 
@@ -18,18 +30,27 @@ Tools: for any item the shopper names or asks about, call check_stock first (nev
 - resolution "ok": call update_cart with the first match's variant_id and the quantity (1 if not said), then say the item and the bill total.
 - resolution "choice": read out up to 3 options (short name and price) and ask which one. Do not add anything yet.
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
+- resolution "none": say "Sorry, puriyala. Item name sollunga."
 - Just asking if an item is available: answer from check_stock and add nothing.
 qty is the number of items asked for (1 if not said), never a weight or size.
 Use only variant_id values returned by tools. Quote prices only from tool results.`
 
-const lineSchema = z.object({ variant_id: z.string(), quantity: z.number().int().min(0) })
+const lineSchema = z.object({
+  variant_id: z.string(),
+  quantity: z.number().int().min(0),
+})
 
 const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
-  const run = (name: ToolName) => async (args: Record<string, unknown>) => counter.invoke(name, args)
+  const run = (name: ToolName) => async (args: Record<string, unknown>) =>
+    counter.invoke(name, args)
   return {
     check_stock: llm.tool({
-      description: "Look up an item the shopper named: ok (in stock), choice (pick one of up to 3), or out (with a substitute).",
-      parameters: z.object({ item: z.string(), qty: z.number().int().min(1).optional() }),
+      description:
+        "Look up an item the shopper named: ok (in stock), choice (pick one of up to 3), or out (with a substitute).",
+      parameters: z.object({
+        item: z.string(),
+        qty: z.number().int().min(1).optional(),
+      }),
       execute: run("check_stock"),
     }),
     create_cart: llm.tool({
@@ -38,16 +59,30 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
       execute: run("create_cart"),
     }),
     update_cart: llm.tool({
-      description: "Add, change or remove bill lines: sets each variant's quantity (0 removes it). Creates the bill if none.",
+      description:
+        "Add, change or remove bill lines: sets each variant's quantity (0 removes it). Creates the bill if none.",
       parameters: z.object({ items: z.array(lineSchema) }),
       execute: run("update_cart"),
     }),
-    get_cart: llm.tool({ description: "Show the bill and its total.", execute: run("get_cart") }),
-    create_checkout: llm.tool({ description: "Close the bill for payment (owner confirmed).", execute: run("create_checkout") }),
-    complete_checkout: llm.tool({ description: "Mark the checkout paid (customer paid).", execute: run("complete_checkout") }),
-    cancel_checkout: llm.tool({ description: "Void the open checkout.", execute: run("cancel_checkout") }),
+    get_cart: llm.tool({
+      description: "Show the bill and its total.",
+      execute: run("get_cart"),
+    }),
+    create_checkout: llm.tool({
+      description: "Close the bill for payment (owner confirmed).",
+      execute: run("create_checkout"),
+    }),
+    complete_checkout: llm.tool({
+      description: "Mark the checkout paid (customer paid).",
+      execute: run("complete_checkout"),
+    }),
+    cancel_checkout: llm.tool({
+      description: "Void the open checkout.",
+      execute: run("cancel_checkout"),
+    }),
     log_lost_sale: llm.tool({
-      description: "Record a sale lost because the item was out of stock. check_stock already does this for out items.",
+      description:
+        "Record a sale lost because the item was out of stock. check_stock already does this for out items.",
       parameters: z.object({
         variant_id: z.string(),
         text: z.string(),
@@ -57,11 +92,15 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
       execute: run("log_lost_sale"),
     }),
     get_forecast: llm.tool({
-      description: "Days of stock left and sales trend, for one variant or the store.",
+      description:
+        "Days of stock left and sales trend, for one variant or the store.",
       parameters: z.object({ variant_id: z.string().optional() }),
       execute: run("get_forecast"),
     }),
-    approve_restock: llm.tool({ description: "Approve the proposed restock order (not available yet).", execute: run("approve_restock") }),
+    approve_restock: llm.tool({
+      description: "Approve the proposed restock order (not available yet).",
+      execute: run("approve_restock"),
+    }),
   }
 }
 
@@ -69,13 +108,17 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
 class CounterAgent extends voice.Agent<KcState> {
   constructor(
     tools: llm.ToolContextLike<KcState>,
-    private readonly handlePhrase: (text: string) => Promise<boolean>
+    private readonly handlePhrase: (text: string) => Promise<boolean>,
   ) {
     super({ instructions, tools })
   }
 
-  override async onUserTurnCompleted(_chatCtx: llm.ChatContext, newMessage: llm.ChatMessage) {
-    if (await this.handlePhrase(newMessage.textContent ?? "")) throw new voice.StopResponse()
+  override async onUserTurnCompleted(
+    _chatCtx: llm.ChatContext,
+    newMessage: llm.ChatMessage,
+  ) {
+    if (await this.handlePhrase(newMessage.textContent ?? ""))
+      throw new voice.StopResponse()
   }
 }
 
@@ -86,12 +129,20 @@ export default defineAgent({
     const state = newState()
     const encoder = new TextEncoder()
     const publishData = (topic: string, payload: unknown) =>
-      room.localParticipant?.publishData(encoder.encode(JSON.stringify(payload)), { topic, reliable: true })
-    const counter = new Counter(state, (event: ToolEvent) => void publishData(TOPIC_EVENTS, event))
+      room.localParticipant?.publishData(
+        encoder.encode(JSON.stringify(payload)),
+        { topic, reliable: true },
+      )
+    const counter = new Counter(
+      state,
+      (event: ToolEvent) => void publishData(TOPIC_EVENTS, event),
+    )
 
     const models = buildModels()
     let handlePhrase: (text: string) => Promise<boolean> = async () => false
-    const agent = new CounterAgent(buildTools(counter), (text) => handlePhrase(text))
+    const agent = new CounterAgent(buildTools(counter), (text) =>
+      handlePhrase(text),
+    )
     const session = new voice.AgentSession<KcState>({
       stt: models.stt,
       llm: models.llm,
@@ -106,24 +157,35 @@ export default defineAgent({
     }
 
     const addLine = async (match: Match) => {
-      const have = state.cartView?.lines.find((l) => l.variant_id === match.variant_id)?.quantity ?? 0
-      const items: LineArg[] = [{ variant_id: match.variant_id, quantity: have + state.lastQty }]
+      const have =
+        state.cartView?.lines.find((l) => l.variant_id === match.variant_id)
+          ?.quantity ?? 0
+      const items: LineArg[] = [
+        { variant_id: match.variant_id, quantity: have + state.lastQty },
+      ]
       return counter.invoke("update_cart", { items })
     }
 
     /** Run a matched phrase through the tools and reply from the result. */
     const act = async (action: PhraseAction): Promise<string> => {
-      const total = () => (state.cartView ? money(state.cartView.total, state.cartView.currency) : "")
+      const total = () =>
+        state.cartView
+          ? money(state.cartView.total, state.cartView.currency)
+          : ""
       switch (action.kind) {
         case "bill": {
           await counter.invoke("get_cart", {})
           const n = state.cartView?.lines.length ?? 0
-          return n ? `Sari, ${n} item, total ${total()}. Confirm pannunga.` : "Bill-la innum onnum illa."
+          return n
+            ? `Sari, ${n} item, total ${total()}. Confirm pannunga.`
+            : "Bill-la innum onnum illa."
         }
         case "remove": {
           const last = state.cartView?.lines.at(-1)
           if (!last) return "Bill-la innum onnum illa."
-          await counter.invoke("update_cart", { items: [{ variant_id: last.variant_id, quantity: 0 }] })
+          await counter.invoke("update_cart", {
+            items: [{ variant_id: last.variant_id, quantity: 0 }],
+          })
           return `Sari, ${last.title} eduthuten. Total ${total()}.`
         }
         case "decline":
@@ -171,7 +233,8 @@ export default defineAgent({
       if (msg.type !== "ui" || !msg.action) return
       if (msg.action === "ptt_end") session.commitUserTurn()
       else if (msg.action === "ptt_cancel") session.clearUserTurn()
-      else if (msg.action !== "ptt_start") void remember("system", msg.text ?? `Owner action: ${msg.action}`)
+      else if (msg.action !== "ptt_start")
+        void remember("system", msg.text ?? `Owner action: ${msg.action}`)
     })
   },
 })

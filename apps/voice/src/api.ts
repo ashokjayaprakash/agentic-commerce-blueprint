@@ -4,7 +4,7 @@ import { config } from "./config.js"
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
   ) {
     super(message)
     this.name = "ApiError"
@@ -17,7 +17,11 @@ type Opts = { body?: unknown; secret?: string; idempotencyKey?: string }
  * Same headers as apps/storefront/src/lib/ai/ucp-client.ts: agent key, POS publishable key, UCP-Agent,
  * the cart/checkout session secret when held, and Idempotency-Key on writes. Merchant routes use the same set.
  */
-export const call = async (method: string, path: string, { body, secret, idempotencyKey }: Opts = {}) => {
+export const call = async (
+  method: string,
+  path: string,
+  { body, secret, idempotencyKey }: Opts = {},
+) => {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     "UCP-Agent": config.ucpAgentHeader,
@@ -26,7 +30,8 @@ export const call = async (method: string, path: string, { body, secret, idempot
   if (config.agentKey) headers.Authorization = `Agent ${config.agentKey}`
   if (config.posKey) headers["x-publishable-api-key"] = config.posKey
   if (secret) headers["UCP-Session-Secret"] = secret
-  if (method !== "GET") headers["Idempotency-Key"] = idempotencyKey ?? crypto.randomUUID()
+  if (method !== "GET")
+    headers["Idempotency-Key"] = idempotencyKey ?? crypto.randomUUID()
 
   const res = await fetch(`${config.ucpBaseUrl}${path}`, {
     method,
@@ -42,7 +47,12 @@ export const call = async (method: string, path: string, { body, secret, idempot
   }
   if (!res.ok) {
     const messages = data.messages as Array<{ content?: string }> | undefined
-    throw new ApiError(res.status, messages?.[0]?.content ?? (data.message as string | undefined) ?? `${method} ${path} -> ${res.status}`)
+    throw new ApiError(
+      res.status,
+      messages?.[0]?.content ??
+        (data.message as string | undefined) ??
+        `${method} ${path} -> ${res.status}`,
+    )
   }
   return { data, secret: res.headers.get("UCP-Session-Secret") ?? undefined }
 }

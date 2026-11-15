@@ -9,8 +9,14 @@ export type PhraseAction =
   | { kind: "accept"; match: Match }
   | { kind: "pick"; match: Match }
 
-const normalise = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim()} `
-const hasAny = (padded: string, words: string[]) => words.some((w) => padded.includes(` ${w.toLowerCase()} `))
+const normalise = (text: string) =>
+  ` ${text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()} `
+const hasAny = (padded: string, words: string[]) =>
+  words.some((w) => padded.includes(` ${w.toLowerCase()} `))
 
 /** Brand words of an option: its short name, else the first word of its title (3+ letters). */
 const brandWords = (m: Match) =>
@@ -20,7 +26,10 @@ const brandWords = (m: Match) =>
     .filter((w) => w.length >= 3)
     .slice(0, 1)
 
-export const matchPhrase = (text: string, state: KcState): PhraseAction | null => {
+export const matchPhrase = (
+  text: string,
+  state: KcState,
+): PhraseAction | null => {
   const { yesWords, billWords, removeWords } = storyline.voice
   const padded = normalise(text)
 
@@ -28,15 +37,19 @@ export const matchPhrase = (text: string, state: KcState): PhraseAction | null =
   if (state.choice?.length) {
     const digit = /\b([1-9])\b/.exec(padded)
     const byDigit = digit ? state.choice[Number(digit[1]) - 1] : undefined
-    const byBrand = state.choice.find((m) => brandWords(m).some((w) => padded.includes(` ${w} `)))
+    const byBrand = state.choice.find((m) =>
+      brandWords(m).some((w) => padded.includes(` ${w} `)),
+    )
     const match = byDigit ?? byBrand
     if (match) return { kind: "pick", match }
   }
   if (state.substitute) {
-    if (hasAny(padded, yesWords)) return { kind: "accept", match: state.substitute }
+    if (hasAny(padded, yesWords))
+      return { kind: "accept", match: state.substitute }
     if (hasAny(padded, removeWords)) return { kind: "decline" }
   }
   if (hasAny(padded, billWords)) return { kind: "bill" }
-  if (state.cartView?.lines.length && hasAny(padded, removeWords)) return { kind: "remove" }
+  if (state.cartView?.lines.length && hasAny(padded, removeWords))
+    return { kind: "remove" }
   return null
 }

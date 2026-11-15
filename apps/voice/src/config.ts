@@ -5,12 +5,23 @@ export type VoiceStoryline = {
   id: string
   brand: { storeName: string; persona: string }
   region: { currencyCode: string; countries: string[]; locale: string }
-  voice: { sttPrompt: string; yesWords: string[]; billWords: string[]; removeWords: string[] }
+  voice: {
+    sttPrompt: string
+    yesWords: string[]
+    billWords: string[]
+    removeWords: string[]
+  }
 }
 
 const storylineId = process.env.STORYLINE ?? "kirana-inr"
 export const storyline = JSON.parse(
-  readFileSync(new URL(`../../../storylines/${storylineId}/storyline.json`, import.meta.url), "utf8")
+  readFileSync(
+    new URL(
+      `../../../storylines/${storylineId}/storyline.json`,
+      import.meta.url,
+    ),
+    "utf8",
+  ),
 ) as VoiceStoryline
 
 const env = (name: string, fallback: string) => process.env[name] || fallback
@@ -22,7 +33,10 @@ export const config = {
   llmModel: env("VOICE_LLM_MODEL", "gemma4:latest"),
   sttModel: env("VOICE_STT_MODEL", "gemma4:latest"),
   ucpBaseUrl: env("AGENTIC_UCP_BASE_URL", "http://localhost:9000"),
-  ucpAgentHeader: env("UCP_AGENT_HEADER", 'profile="http://localhost:8000/.well-known/ucp"'),
+  ucpAgentHeader: env(
+    "UCP_AGENT_HEADER",
+    'profile="http://localhost:8000/.well-known/ucp"',
+  ),
   agentKey: process.env.AGENT_FIRST_PARTY_KEY,
   posKey: process.env.POS_PUBLISHABLE_KEY,
 }

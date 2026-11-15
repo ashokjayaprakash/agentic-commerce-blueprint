@@ -13,10 +13,21 @@ export const buildModels = (): Models => {
   switch (config.stage) {
     case "local":
       return {
-        stt: new GemmaSTT({ baseUrl: config.ollamaBaseUrl, model: config.sttModel, prompt: storyline.voice.sttPrompt }),
-        llm: new openai.LLM({ baseURL: config.ollamaBaseUrl, apiKey: "ollama", model: config.llmModel, temperature: 0 }),
+        stt: new GemmaSTT({
+          baseUrl: config.ollamaBaseUrl,
+          model: config.sttModel,
+          prompt: storyline.voice.sttPrompt,
+        }),
+        llm: new openai.LLM({
+          baseURL: config.ollamaBaseUrl,
+          apiKey: "ollama",
+          model: config.llmModel,
+          temperature: 0,
+        }),
       }
     default:
-      throw new Error(`VOICE_STAGE=${config.stage} is not implemented yet (stage 2 is F8); use VOICE_STAGE=local`)
+      throw new Error(
+        `VOICE_STAGE=${config.stage} is not implemented yet (stage 2 is F8); use VOICE_STAGE=local`,
+      )
   }
 }
