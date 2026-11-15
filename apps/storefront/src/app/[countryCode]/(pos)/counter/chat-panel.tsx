@@ -51,10 +51,11 @@ type Props = {
   latency: string
   lost: number
   sarvam: boolean
-  held: boolean
+  live: boolean
+  starting: boolean
   micReady: boolean
-  onMicDown: () => void
-  onMicUp: () => void
+  onStart: () => void
+  onEnd: () => void
   onSend: (text: string) => void
   onRestart: () => void
   onRestock: () => void
@@ -85,10 +86,11 @@ export const ChatPanel = ({
   latency,
   lost,
   sarvam,
-  held,
+  live,
+  starting,
   micReady,
-  onMicDown,
-  onMicUp,
+  onStart,
+  onEnd,
   onSend,
   onRestart,
   onRestock,
@@ -268,24 +270,24 @@ export const ChatPanel = ({
             if (v) {
               onSend(v)
               setDraft("")
-              ;(document.activeElement as HTMLElement | null)?.blur() // so the D, P, 1-3 keys work next
             }
           }}
         >
           <button
-            className={`mic${held ? " on" : ""}`}
+            className={`mic${live ? " on" : ""}`}
             type="button"
-            aria-label="Hold to talk"
+            disabled={starting}
             title={
-              micReady
-                ? "Hold to talk"
-                : "Hold to talk (needs microphone access)"
+              live && !micReady
+                ? "Microphone not available; type instead"
+                : live
+                ? "End conversation"
+                : "Start conversation"
             }
-            onPointerDown={onMicDown}
-            onPointerUp={onMicUp}
-            onPointerLeave={onMicUp}
+            onClick={live ? onEnd : onStart}
           >
             {micIcon}
+            {starting ? "Starting…" : live ? "End conversation" : "Start conversation"}
           </button>
           <label htmlFor="kcSay" className="sr">
             What the shopper says
@@ -313,31 +315,6 @@ export const ChatPanel = ({
             </svg>
           </button>
         </form>
-        <p className="hint">
-          <span>
-            <span className="kbd">SPACE</span> hold to talk
-          </span>
-          <span>
-            <span className="kbd">1</span>
-            <span className="kbd">2</span>
-            <span className="kbd">3</span> pick
-          </span>
-          <span>
-            <span className="kbd">#</span> remove last
-          </span>
-          <span>
-            <span className="kbd">C</span> clear
-          </span>
-          <span>
-            <span className="kbd">D</span> owner ok
-          </span>
-          <span>
-            <span className="kbd">P</span> pay
-          </span>
-          <span>
-            <span className="kbd">R</span> new bill
-          </span>
-        </p>
       </div>
     </section>
   )

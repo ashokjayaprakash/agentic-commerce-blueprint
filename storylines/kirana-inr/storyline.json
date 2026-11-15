@@ -32,6 +32,8 @@
   "voice": {
     "language": "ta-IN",
     "sttPrompt": "A shopper at a Tamil kirana shop in Chennai speaks Tamil mixed with English item names. Transcribe the audio in Latin script (Tanglish), keeping brand names in English. Output only the transcript.",
+    "greeting": "Vanakkam! Murugan Stores. Enna venum?",
+    "goodbye": "Sari, nandri! Marubadi vaanga.",
     "yesWords": [
       "aamaa",
       "aama",
@@ -66,7 +68,7 @@
     },
     "replies": {
       "billEmpty": "Bill-ல இன்னும் ஒண்ணும் இல்ல.",
-      "bill": "சரி, {n} item, total {total}. Owner, confirm பண்ணுங்க.",
+      "bill": "சரி, {n} item, total {total}. QR scan பண்ணி pay பண்ணுங்க.",
       "removed": "சரி, {item} எடுத்துட்டேன். Total {total}.",
       "approved": "சரி, {n} order போட்டுட்டேன். Total {total} ரூபா.",
       "approveFailed": "Approve ஆகல: {error}",

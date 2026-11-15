@@ -40,6 +40,8 @@ export const storylineSchema = z.object({
     .object({
       language: z.string().min(2),
       sttPrompt: z.string().min(1),
+      greeting: z.string().optional(),
+      goodbye: z.string().optional(),
       yesWords: z.array(z.string()),
       billWords: z.array(z.string()),
       removeWords: z.array(z.string()),

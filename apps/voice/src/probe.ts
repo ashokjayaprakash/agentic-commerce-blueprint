@@ -1,5 +1,5 @@
-// Happy-path probe: joins a room like the counter page would, sends text on lk.chat or a WAV as a push-to-talk clip,
-// and prints kc.events, transcripts and agent replies. Usage: tsx src/probe.ts text "<message>" | wav <file.wav>
+// Happy-path probe: joins a room like the counter page would, sends text on lk.chat or a WAV as a live mic clip (turns end on their own),
+// and prints kc.events, transcripts and agent replies. Usage: tsx src/probe.ts text "<message>" ("/end" = End button) | wav <file.wav>
 import {
   AudioFrame,
   AudioStream,
@@ -80,12 +80,23 @@ console.log(
   [...room.remoteParticipants.keys()].join(",") || "NO",
 )
 
+// The agent greets on join: wait for it before sending anything.
+t0 = Date.now()
+console.log("waiting for the greeting")
+await new Promise((r) => setTimeout(r, Number(process.env.PROBE_GREET_MS ?? 8000)))
+
 if (mode === "text") {
   // "a | b | c" sends several messages in one room, 12 s apart.
   for (const m of arg.split("|")) {
     t0 = Date.now()
     console.log("send:", m.trim())
-    await room.localParticipant?.sendText(m.trim(), { topic: "lk.chat" })
+    if (m.trim() === "/end")
+      // the page's End button
+      await room.localParticipant?.publishData(
+        new TextEncoder().encode(JSON.stringify({ type: "ui", action: "end" })),
+        { topic: "kc.ui", reliable: true },
+      )
+    else await room.localParticipant?.sendText(m.trim(), { topic: "lk.chat" })
     await new Promise((r) => setTimeout(r, 12000))
   }
 } else if (mode === "wav") {
@@ -112,11 +123,11 @@ if (mode === "text") {
       ),
     )
   await source.waitForPlayout()
-  t0 = Date.now() // turn committed now: latencies count from the release
-  await room.localParticipant?.publishData(
-    new TextEncoder().encode(JSON.stringify({ type: "ui", action: "ptt_end" })),
-    { topic: "kc.ui", reliable: true },
-  )
+  // Trailing silence, as a live mic would send: Sarvam's VAD ends the turn on it (no commit message).
+  const silence = new Int16Array(step)
+  for (let i = 0; i < 200; i++) await source.captureFrame(new AudioFrame(silence, 16000, 1, step))
+  await source.waitForPlayout()
+  t0 = Date.now() // latencies count from the end of the clip
 }
 await new Promise((r) => setTimeout(r, waitMs))
 for (const p of room.remoteParticipants.values())
