@@ -445,8 +445,8 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | F1 | POS channel | solo | done | bc320f0 | counter pickup, walk-in buyer, POS key |
 | F2 | kirana-inr in Tamil | solo | done | a826ccc | 27 products (7 PRD + 20 Tamil fillers); sugar SKU `SUGAR`, bag via purchaseUnitQty |
 | F3 | Merchant routes: stock, lost sales, forecast | BE | done | 0cc521a | resolution adds `none`; ₹445 sale needed a raised spend cap (fixed in F6) |
-| F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | doing | | |
-| F5 | Soundbox counter page | voice | todo | | |
+| F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | review | 58d2e9f | branch done; merge waits on a clean main checkout. WAV transcript 'Aashavadatta' still resolves to Aashirvaad |
+| F5 | Soundbox counter page | voice | doing | | branched from F4 |
 | F6 | Restock engine, distributors, admin page | BE | doing | | + kirana spend caps as storyline data |
 | F7 | Demo run, fallbacks | solo | todo | | |
 | Gate F | Phase F review | solo | todo | | |
