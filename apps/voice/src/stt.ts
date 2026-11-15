@@ -1,8 +1,7 @@
-import { type AudioFrame } from "@livekit/rtc-node"
+import { AudioFrame } from "@livekit/rtc-node"
 import {
   APIConnectionError,
   asLanguageCode,
-  mergeFrames,
   stt,
   type APIConnectOptions,
   type AudioBuffer,
@@ -33,6 +32,23 @@ const toWav = (frame: AudioFrame): Buffer => {
   return Buffer.concat([header, pcm])
 }
 
+/**
+ * Join the clip's frames in one pass. The library's mergeFrames blocked the event loop for ~1.8 s on a 10 s clip of
+ * 10 ms frames (measured), which stalled the whole worker per turn.
+ */
+const concatFrames = (buffer: AudioBuffer): AudioFrame => {
+  const frames = Array.isArray(buffer) ? buffer : [buffer]
+  const total = frames.reduce((n, f) => n + f.data.length, 0)
+  const data = new Int16Array(total)
+  let at = 0
+  for (const f of frames) {
+    data.set(f.data, at)
+    at += f.data.length
+  }
+  const first = frames[0]
+  return new AudioFrame(data, first.sampleRate, first.channels, total / first.channels)
+}
+
 export type GemmaSTTOptions = { baseUrl: string; model: string; prompt: string }
 
 /**
@@ -58,7 +74,7 @@ export class GemmaSTT extends stt.STT {
     buffer: AudioBuffer,
     abortSignal?: AbortSignal,
   ): Promise<stt.SpeechEvent> {
-    const frame = mergeFrames(buffer)
+    const frame = concatFrames(buffer)
     const res = await fetch(`${this.opts.baseUrl}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
