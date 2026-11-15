@@ -376,7 +376,7 @@ by hand); (b) wire the voice `approve_restock` tool to `POST /merchant/restock/:
 one free. Gold Winner 30 pouches and sugar 2 bags from Chennai Wholesale, ₹10,260; sugar comes on the 6-day truck and
 saves ₹360. Total ₹12,810, within your weekly limit. I skipped the tea offer; you have 20 days of stock. Order
 pannattuma?"; (d) open the admin Restock page in the browser once; (e) the counter card's Run restock check calls the
-F6 route.
+F6 route. (f) the counter page's session timer shows `29911984:57` (counts from epoch, not session start).
 **Check:** K-V1 to K-V8 (TRD 14) by voice and by typing, three runs in a row with a reset between them.
 
 **Gate F.** `code-reviewer` on the Phase F diff against `docs/kirana-trd.md`: no bill module or bill tools, UCP reused,
@@ -454,8 +454,8 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | F2 | kirana-inr in Tamil | solo | done | a826ccc | 27 products (7 PRD + 20 Tamil fillers); sugar SKU `SUGAR`, bag via purchaseUnitQty |
 | F3 | Merchant routes: stock, lost sales, forecast | BE | done | 0cc521a | resolution adds `none`; ₹445 sale needed a raised spend cap (fixed in F6) |
 | F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | done | 58d2e9f | WAV transcript 'Aashavadatta' still resolves to Aashirvaad |
-| F5 | Soundbox counter page | voice | doing | | branched from F4 |
+| F5 | Soundbox counter page | voice | done | aca0c79 | typed UC1–UC3 → ₹445 paid, GW 13→12; worker fixes: update_cart line ids, qty guard |
 | F6 | Restock engine, distributors, admin page | BE | done | e0834b4 | PRD totals match (₹2,550 + ₹10,260 = ₹12,810, saving ₹360); kirana caps.json |
-| F7 | Demo run, fallbacks | solo | todo | | |
+| F7 | Demo run, fallbacks | solo | doing | | |
 | Gate F | Phase F review | solo | todo | | |
 | F8 | Stage 2: Sarvam | solo | todo | | needs H4 |
