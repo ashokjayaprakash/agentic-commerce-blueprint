@@ -2,6 +2,10 @@ import { loadEnv, defineConfig } from "@medusajs/framework/utils"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
+// Fails boot early on an unknown or invalid STORYLINE; one line proves the wiring.
+const { storyline } = require("./src/lib/storyline") as typeof import("./src/lib/storyline")
+console.log(`storyline=${storyline.id}`)
+
 // Commands like `medusa user` / `medusa exec` do not set NODE_ENV. Default it
 // when unset (local runs); the agentic-commerce system-payment-provider guard
 // requires NODE_ENV "development" or "test".

@@ -1,0 +1,6 @@
+- 2026-11-15: The storyline manifest is JSON data (`storylines/<id>/storyline.json`), validated by a zod schema in `@act/core`; no TS manifest and no runtime code loading (overrides the `defineStoryline` sketch in TRD section 4).
+- 2026-11-15: `@act/core` (`packages/core`) is compiled with tsc to CommonJS + `.d.ts` in `dist/` (built by `prepare`), so Medusa (CJS) and Next import it with no transpile config.
+- 2026-11-15: `loadStoryline()` finds the repo root by walking up from `process.cwd()` to `pnpm-workspace.yaml`, reads `STORYLINE` (default `fashion-eur`), caches, and lists available ids on error.
+- 2026-11-15: `pnpm-workspace.yaml` includes `packages/*` only; storylines are data directories, not workspace packages.
+- 2026-11-15: Backend logs `storyline=<id>` at boot from `apps/backend/medusa-config.ts` (Medusa has no project-level loaders dir); storefront reads the brand through `src/lib/storyline.ts` (`STORE_NAME`), same value as before.
+- 2026-11-15: The ESLint `no-restricted-imports` rule for storylines is deferred until a storyline ships code (nothing to restrict while storylines are JSON).

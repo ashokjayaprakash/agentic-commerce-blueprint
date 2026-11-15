@@ -158,3 +158,11 @@ Date 2026-11-15. B-1/B-2 were already fixed on main.
 - Skipped: B-15, G-4, G-6, over-engineering notes.
 - Checks: `act check` exit 0 (baseline), `act test` 21 passed, `act ledger` shows Elapsed/Sessions, A-gate and AF rows;
   no-push: commit message mentioning push 0, `git push` 2, `git -C x push` 2.
+
+## B1 — Storyline loader (2026-11-15)
+
+Changed: `packages/core/` (`@act/core`: zod `storylineSchema`, `Storyline`, `loadStoryline()`, agent registry schema; tsc to `dist/` via `build`/`prepare`), `storylines/fashion-eur/{storyline.json,smoke.md,fixtures/.gitkeep}`, `pnpm-workspace.yaml` (`packages/*`), `apps/{backend,storefront}/package.json` (`@act/core` workspace dep), `pnpm-lock.yaml`, `apps/backend/src/lib/storyline.ts`, `apps/storefront/src/lib/storyline.ts`, `apps/storefront/src/lib/util/site.ts` (`STORE_NAME` from the manifest, same value), `apps/backend/medusa-config.ts` (boot log `storyline=<id>`), `scripts/act-preflight` (storyline check), `docs/decisions.md` (new).
+
+Checks (slot 1): `act preflight` pass incl. `✓ storyline: fashion-eur`; `STORYLINE=nope act preflight` exit 1 with the error listing available ids; backend log shows `storyline=fashion-eur`; `act smoke` V3-V10 all pass; `act test` unit 21/21; `act check` backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4).
+
+Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so the boot log lives in `medusa-config.ts`. ESLint `no-restricted-imports` deferred (see decisions.md).

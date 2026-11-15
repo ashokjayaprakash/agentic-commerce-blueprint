@@ -15,7 +15,8 @@ for n in AGENT_FIRST_PARTY_KEY AGENT_ALLOW_LOCAL_DIRECTORIES BETTER_AUTH_SECRET 
 for n in AGENT_FIRST_PARTY_KEY AGENT_WBA_SIGNING_KEY PUBLIC_ORIGIN MODEL_PROVIDER AGENT_AUTONOMY_LEVEL; do
   grep -q "^$n=" "$MAIN/apps/storefront/.env" 2>/dev/null || miss="$miss storefront:$n"; done
 [ -z "$miss" ] && ok "env names present" || no "env names missing:$miss"
-# TODO(B1): validate the active storyline ($STORYLINE_ID) once the loader exists.
+if out=$(cd "$ROOT" && node -e 'console.log(require("./packages/core/dist").loadStoryline().id)' 2>&1); then ok "storyline: $out"
+else no "storyline: $(echo "$out" | grep -m1 'Error:' | sed 's/^Error: //')"; fi
 for p in $BP $SP; do
   pids=$(listeners "$p"); free=1
   for pid in $pids; do owned "$pid" || free=0; done
