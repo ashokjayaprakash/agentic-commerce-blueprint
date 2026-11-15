@@ -27,12 +27,20 @@ const brandWords = (m: Match) =>
     .filter((w) => w.length >= 3)
     .slice(0, 1)
 
+/**
+ * Code shortcuts only for short, unambiguous replies ("sari", "2", "bill pannu"). A longer sentence can carry more
+ * than one request ("okay, then Chakra Gold tea"), so it goes to the model, which has `accept_offer` for the open
+ * offer and `check_stock` for new items, and can do both in one turn.
+ */
+const SHORTCUT_MAX_WORDS = 3
+
 export const matchPhrase = (
   text: string,
   state: KcState,
 ): PhraseAction | null => {
   const { yesWords, billWords, removeWords } = storyline.voice
   const padded = normalise(text)
+  if (padded.trim().split(" ").length > SHORTCUT_MAX_WORDS) return null
 
   // A yes while the restock summary waits for approval places the orders.
   if (state.restock?.awaiting && hasAny(padded, yesWords)) return { kind: "approve" }

@@ -11,8 +11,18 @@ export type VoiceStoryline = {
     yesWords: string[]
     billWords: string[]
     removeWords: string[]
+    /** Reply model temperature (tool calls and prices are still checked in code). */
+    llmTemperature: number
+    /** Bulbul voice: model, speaker and delivery (Sarvam stage). */
+    tts: { model: string; speaker: string; pace: number; temperature: number }
+    /** Fixed replies for code shortcuts; {item} {total} {n} {error} are filled in. */
+    replies: Record<"billEmpty" | "bill" | "removed" | "approved" | "approveFailed" | "declined" | "added", string>
   }
 }
+
+/** Fill a storyline reply template. */
+export const reply = (key: keyof VoiceStoryline["voice"]["replies"], vars: Record<string, string | number> = {}) =>
+  storyline.voice.replies[key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""))
 
 const storylineId = process.env.STORYLINE ?? "kirana-inr"
 export const storyline = JSON.parse(
@@ -37,8 +47,6 @@ export const config = {
   sarvamBaseUrl: env("SARVAM_BASE_URL", "https://api.sarvam.ai/v1"),
   sarvamLlmModel: env("SARVAM_LLM_MODEL", "sarvam-105b-conversations"),
   sarvamSttModel: env("SARVAM_STT_MODEL", "saaras:v3"),
-  sarvamTtsModel: env("SARVAM_TTS_MODEL", "bulbul:v3"),
-  sarvamTtsSpeaker: env("SARVAM_TTS_SPEAKER", "kavitha"),
   ucpBaseUrl: env("AGENTIC_UCP_BASE_URL", "http://localhost:9000"),
   ucpAgentHeader: env(
     "UCP_AGENT_HEADER",

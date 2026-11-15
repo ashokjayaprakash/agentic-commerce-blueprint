@@ -1,7 +1,7 @@
 import { defineAgent, llm, voice, type JobContext } from "@livekit/agents"
 import { RoomEvent } from "@livekit/rtc-node"
 import { z } from "zod"
-import { config, storyline } from "./config.js"
+import { config, reply, storyline } from "./config.js"
 import {
   Counter,
   newState,
@@ -31,17 +31,21 @@ Tools: for any item the shopper names or asks about, call check_stock first (nev
 - resolution "ok": check_stock has already added it to the bill (added_to_bill: true). Do not call update_cart for it; just say the item and the bill total.
 - resolution "choice": read out the options in the order returned (they are numbered 1, 2, 3 on screen), short name and price, and ask which one. Do not add anything yet.
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
+- When an offer is open (a substitute or a choice) and the shopper agrees or picks one, call accept_offer (which = "substitute", or the option number 1-3). One sentence can do both: "okay, then Chakra Gold tea" means accept_offer and check_stock for the tea.
 - resolution "none": say "Sorry, puriyala. Item name sollunga."
 The shopper may speak Tamil script: always pass the item to check_stock in English letters as in the catalog (for example "Aashirvaad atta 5 kg").
 qty is the number of items asked for (1 if not said), never a weight or size.
-Use only variant_id values returned by tools. Quote prices only from tool results. Never say an item was added unless a tool result says so. Keep the reply to one or two short sentences.`
+Say the bill total only as the latest bill_total from a tool result; never add prices up yourself. Use only variant_id values returned by tools. Quote prices only from tool results. Never say an item was added unless a tool result says so. Keep the reply to one or two short sentences.`
 
 const lineSchema = z.object({
   variant_id: z.string(),
   quantity: z.number().int().min(0),
 })
 
-const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
+const buildTools = (
+  counter: Counter,
+  acceptOffer: (which: string) => Promise<unknown>,
+): llm.ToolContextLike<KcState> => {
   const run = (name: ToolName) => async (args: Record<string, unknown>) =>
     counter.invoke(name, args)
   return {
@@ -105,6 +109,14 @@ const buildTools = (counter: Counter): llm.ToolContextLike<KcState> => {
       parameters: z.object({ variant_id: z.string().optional() }),
       execute: run("get_forecast"),
     }),
+    accept_offer: llm.tool({
+      description:
+        "Add the open offer to the bill: the substitute offered for an out-of-stock item, or option 1-3 of a choice.",
+      parameters: z.object({
+        which: z.string().describe('"substitute", or the option number "1", "2" or "3"'),
+      }),
+      execute: async ({ which }) => acceptOffer(which),
+    }),
     approve_restock: llm.tool({
       description:
         "Approve the proposed restock order when the owner says yes (Aamaa); pass what they said.",
@@ -152,8 +164,9 @@ export default defineAgent({
 
     const models = buildModels()
     let handlePhrase: (text: string) => Promise<boolean> = async () => false
+    let acceptOffer: (which: string) => Promise<unknown> = async () => ({ error: "no offer" })
     const agent = new CounterAgent(
-      buildTools(counter),
+      buildTools(counter, (which) => acceptOffer(which)),
       (text) => handlePhrase(text),
     )
     const session = new voice.AgentSession<KcState>({
@@ -178,6 +191,16 @@ export default defineAgent({
         { variant_id: match.variant_id, quantity: have + state.lastQty },
       ]
       return counter.invoke("update_cart", { items })
+    }
+
+    acceptOffer = async (which: string) => {
+      const n = Number(which)
+      const match = Number.isInteger(n) && n >= 1 ? state.choice?.[n - 1] : state.substitute
+      if (!match) return { error: "No open offer to accept." }
+      state.substitute = undefined
+      state.choice = undefined
+      await addLine(match)
+      return { added: match.short ?? match.title, bill_total: counter.billTotal() }
     }
 
     /** Publish the active run on kc.events so the page can show it. */
@@ -220,17 +243,15 @@ export default defineAgent({
         case "bill": {
           await counter.invoke("get_cart", {})
           const n = state.cartView?.lines.length ?? 0
-          return n
-            ? `Sari, ${n} item, total ${total()}. Confirm pannunga.`
-            : "Bill-la innum onnum illa."
+          return n ? reply("bill", { n, total: total() }) : reply("billEmpty")
         }
         case "remove": {
           const last = state.cartView?.lines.at(-1)
-          if (!last) return "Bill-la innum onnum illa."
+          if (!last) return reply("billEmpty")
           await counter.invoke("update_cart", {
             items: [{ variant_id: last.variant_id, quantity: 0 }],
           })
-          return `Sari, ${last.title} eduthuten. Total ${total()}.`
+          return reply("removed", { item: last.title, total: total() })
         }
         case "approve": {
           const done = (await counter.invoke("approve_restock", {
@@ -240,19 +261,19 @@ export default defineAgent({
             total?: number
             purchase_orders?: unknown[]
           }
-          if (done.error) return `Approve aagala: ${done.error}`
+          if (done.error) return reply("approveFailed", { error: done.error })
           void publishRestock()
-          return `Sari, ${done.purchase_orders?.length ?? 0} order place pannitten. Total ${Math.round(done.total ?? 0)} rupees.`
+          return reply("approved", { n: done.purchase_orders?.length ?? 0, total: Math.round(done.total ?? 0) })
         }
         case "decline":
           state.substitute = undefined
-          return "Sari, venaam."
+          return reply("declined")
         case "accept":
         case "pick":
           state.substitute = undefined
           state.choice = undefined
           await addLine(action.match)
-          return `Sari, ${action.match.short ?? action.match.title} add pannitten. Total ${total()}.`
+          return reply("added", { item: action.match.short ?? action.match.title, total: total() })
       }
     }
 

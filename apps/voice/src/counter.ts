@@ -119,6 +119,13 @@ export class Counter {
     }
   }
 
+  /** The bill total as the shopper hears it (e.g. "₹415"), so the model never adds prices up itself. */
+  billTotal() {
+    const v = this.state.cartView
+    if (!v) return undefined
+    return new Intl.NumberFormat(storyline.region.locale, { style: "currency", currency: v.currency, maximumFractionDigits: 0 }).format(v.total / 100)
+  }
+
   private requireCart(): Session {
     if (!this.state.cart)
       throw new ApiError(400, "There is no bill yet; call create_cart first.")
@@ -141,8 +148,18 @@ export class Counter {
     return (this.state.cartView = view(cart))
   }
 
+  /** Bill writes run one at a time: the model can call several tools at once, and two parallel first writes would
+   * each create a bill (the second one wins and the first item is lost). */
+  private cartQueue: Promise<unknown> = Promise.resolve()
+
   /** Sets each given variant's quantity (0 removes it) on top of the current bill; creates the bill when none. */
-  async update_cart({ items }: { items: LineArg[] }) {
+  async update_cart(args: { items: LineArg[] }) {
+    const run = this.cartQueue.then(() => this.writeCart(args))
+    this.cartQueue = run.catch(() => undefined)
+    return run
+  }
+
+  private async writeCart({ items }: { items: LineArg[] }) {
     if (!this.state.cart)
       return this.create_cart({ items: items.filter((l) => l.quantity > 0) })
     const { id, secret } = this.state.cart
@@ -279,7 +296,7 @@ export class Counter {
     // An in-stock item goes on the bill here, never left to the model (it sometimes says "added" without calling).
     if (stock.resolution === "ok" && !stock.confirm && stock.matches[0]) {
       await this.invoke("update_cart", { items: [{ variant_id: stock.matches[0].variant_id, quantity: qty }] })
-      return { ...stock, added_to_bill: true }
+      return { ...stock, added_to_bill: true, bill_total: this.billTotal() }
     }
     if (stock.resolution === "out") {
       this.state.substitute = stock.substitute

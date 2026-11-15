@@ -41,13 +41,15 @@ export const buildModels = (): Models => {
           baseURL: config.sarvamBaseUrl,
           apiKey: config.sarvamApiKey,
           model: config.sarvamLlmModel,
-          temperature: 0,
+          temperature: storyline.voice.llmTemperature,
         }),
         tts: new sarvam.TTS({
           apiKey: config.sarvamApiKey,
-          model: config.sarvamTtsModel as "bulbul:v3",
-          speaker: config.sarvamTtsSpeaker,
-          targetLanguageCode: "ta-IN",
+          model: storyline.voice.tts.model as "bulbul:v3",
+          speaker: storyline.voice.tts.speaker,
+          pace: storyline.voice.tts.pace,
+          temperature: storyline.voice.tts.temperature,
+          targetLanguageCode: storyline.voice.language as sarvam.TTSLanguages,
         }),
       }
     default:

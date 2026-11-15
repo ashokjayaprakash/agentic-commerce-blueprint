@@ -539,3 +539,19 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   eduthukalaam" → accept; "Chakra Gold tea kudunga" → no false accept.
 - Open: a yes plus a new item in one sentence ("okay, then Chakra Gold tea") accepts the substitute but drops the
   new item; fixed by the planned single decision path (model with pending-offer state and an accept tool).
+
+## G11 — Natural Tamil voice + one decision path (2026-11-15)
+
+- Installed the official Sarvam skills (`npx skills add sarvamai/skills`): chat, speech-to-text, text-to-speech,
+  voice-agents in `.claude/skills/` (+ `skills-lock.json`). Key guidance used: Bulbul reads native script well and
+  romanised Indic text badly; `bulbul:v4-flash` has Tamil personas (`gokul_ta_narration`, `aravind_ta_ads`).
+- Decision path (`apps/voice`): code shortcuts only for replies of 3 words or fewer (`phrases.ts`); longer sentences go to
+  the model, which gets an `accept_offer` tool (`agent.ts`) and can accept the open offer and look up a new item in one
+  turn. Bill writes are queued (`counter.ts`): parallel tool calls created two bills and lost the first item.
+  `check_stock`/`accept_offer` return `bill_total`, and the prompt forbids adding prices up (the model said 280 for 415).
+- Voice from storyline data: `voice.tts` (model, speaker, pace 1.1, temperature 0.65), `voice.llmTemperature` 0.5,
+  `voice.replies` (fixed shortcut replies, Tamil script); persona asks for Tamil script with English brand names and
+  gives four example lines. Core schema accepts the new optional voice fields.
+- Checks (text probe, one room): atta out → Pillsbury offered; "Aa okay thaan adhu eduthukalaam, adhukkappuram Chakra
+  Gold tea thool irundha kudunga" → Pillsbury + tea, total ₹415; oil choice → Gold Winner ₹595; "bill pannu" → 3 items
+  ₹595. A/B voice samples generated for the user (v3 romanised vs v3 Tamil vs v4-flash gokul / aravind).
