@@ -28,14 +28,13 @@ const money = (minor: number, currency: string) =>
 const instructions = `${storyline.brand.persona}
 
 Tools: for any item the shopper names or asks about, call check_stock first (never guess stock or price).
-- resolution "ok": call update_cart with the first match's variant_id and the quantity (1 if not said), then say the item and the bill total.
-- resolution "choice": read out up to 3 options (short name and price) and ask which one. Do not add anything yet.
+- resolution "ok": check_stock has already added it to the bill (added_to_bill: true). Do not call update_cart for it; just say the item and the bill total.
+- resolution "choice": read out the options in the order returned (they are numbered 1, 2, 3 on screen), short name and price, and ask which one. Do not add anything yet.
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
 - resolution "none": say "Sorry, puriyala. Item name sollunga."
-- Just asking if an item is available: answer from check_stock and add nothing.
 The shopper may speak Tamil script: always pass the item to check_stock in English letters as in the catalog (for example "Aashirvaad atta 5 kg").
 qty is the number of items asked for (1 if not said), never a weight or size.
-Use only variant_id values returned by tools. Quote prices only from tool results.`
+Use only variant_id values returned by tools. Quote prices only from tool results. Never say an item was added unless a tool result says so. Keep the reply to one or two short sentences.`
 
 const lineSchema = z.object({
   variant_id: z.string(),
@@ -275,7 +274,8 @@ export default defineAgent({
           sess.generateReply({ userInput: ev.text })
         },
       },
-      outputOptions: { audioEnabled: !!models.tts },
+      // Show reply text at once, not paced to the speech, so the screen does not lag behind.
+      outputOptions: { audioEnabled: !!models.tts, syncTranscription: false },
     })
 
     // Tell the page who speaks: with Bulbul on the session it must keep its browser voice silent.

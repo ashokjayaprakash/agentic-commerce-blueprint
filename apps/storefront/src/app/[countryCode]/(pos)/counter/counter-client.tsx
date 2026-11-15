@@ -379,7 +379,9 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       const text = (await reader.readAll()).trim()
       if (!text) return
       const id = `seg-${attrs["lk.segment_id"] ?? uid()}`
-      const isUser = Boolean(attrs["lk.transcribed_track_id"])
+      // A customer line transcribes this page's own mic track; with TTS on, the agent's speech carries its own track id.
+      const trackId = attrs["lk.transcribed_track_id"]
+      const isUser = Boolean(trackId) && room.localParticipant.trackPublications.has(trackId)
       setThread((t) => {
         // The same segment id grows while streaming; a different text is a new reply and gets its own bubble.
         const at = t.findIndex(

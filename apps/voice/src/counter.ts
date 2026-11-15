@@ -274,9 +274,13 @@ export class Counter {
     const packs = [...stock.matches, ...(stock.substitute ? [stock.substitute] : [])]
     if (packs.some((m) => isSize.test(m.title) || isSize.test(m.unit ?? ""))) qty = 1
     this.state.lastQty = qty
-    this.state.substitute = undefined
-    this.state.choice = undefined
+    // Several items in one request: a later item must not wipe an earlier pending choice or substitute.
     if (stock.resolution === "choice") this.state.choice = stock.matches
+    // An in-stock item goes on the bill here, never left to the model (it sometimes says "added" without calling).
+    if (stock.resolution === "ok" && !stock.confirm && stock.matches[0]) {
+      await this.invoke("update_cart", { items: [{ variant_id: stock.matches[0].variant_id, quantity: qty }] })
+      return { ...stock, added_to_bill: true }
+    }
     if (stock.resolution === "out") {
       this.state.substitute = stock.substitute
       // The lost sale is always logged here, never left to the model.
