@@ -531,10 +531,10 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | Gate F | Phase F review | solo | merged into Gate G | | |
 | F8 | Stage 2: Sarvam | solo | done | 2afc4a9 | sarvam-105b-conversations + saaras:v3 + bulbul:v3/kavitha (v4 not in plugin 1.10); ~2 s to first audio; STT mergeFrames fix |
 | G0 | A2A plan + restock settings module | solo | done | | TRD 16; `lib/restock/settings.ts` |
-| G1 | Distributor data | 1 | todo | | |
-| G2 | Distributor agent service (A2A) | 1 | todo | | |
-| G3 | Merchant side over A2A | 1 | todo | | |
-| G4 | Distributor console | 1 | todo | | |
+| G1 | Distributor data | 1 | done | 9bf76c1 | see docs/RUNLOG.md |
+| G2 | Distributor agent service (A2A) | 1 | done | 78c9122 | see docs/RUNLOG.md |
+| G3 | Merchant side over A2A | 1 | done | 29bb41b | see docs/RUNLOG.md |
+| G4 | Distributor console | 1 | done | e49039c | see docs/RUNLOG.md |
 | G5 | Merchant console | 2 | todo | | |
 | G6 | Spending limit in Medusa Admin | 2 | todo | | |
 | G7 | Demo run | solo | todo | | |
