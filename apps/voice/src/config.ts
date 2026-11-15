@@ -14,6 +14,8 @@ export type VoiceStoryline = {
     yesWords: string[]
     billWords: string[]
     removeWords: string[]
+    /** Turn taking (ms / words): wait after the shopper stops, and what counts as a real interruption. */
+    turn: { endpointingMs: number; interruptMinMs: number; interruptMinWords: number }
     /** Reply model temperature (tool calls and prices are still checked in code). */
     llmTemperature: number
     /** Bulbul voice: model, speaker and delivery (Sarvam stage). */

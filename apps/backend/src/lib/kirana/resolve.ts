@@ -22,6 +22,8 @@ export type Match = Omit<Candidate, "aliases" | "category"> & { short: string }
 export type Resolution = {
   resolution: "ok" | "choice" | "out" | "none"
   matches: Match[]
+  /** Words that matched no product (e.g. a brand the shop does not carry: "Sunrise"); the matches are only offers. */
+  not_found?: string[]
   substitute?: Match
   confirm?: string
 }
@@ -78,7 +80,7 @@ export function jaroWinkler(a: string, b: string): number {
 
 /** Share of the shopper's meaningful words found (fuzzily) among the given words, 0..1. */
 function coverage(query: string[], words: string[]): number {
-  const meaningful = query.filter((w) => !NOISE.test(w))
+  const meaningful = query
   if (!meaningful.length) return 0
   const hit = meaningful.filter((q) => words.some((w) => jaroWinkler(q, w) >= TOKEN_MATCH))
   return hit.length / meaningful.length
@@ -111,9 +113,15 @@ function substituteFor(item: Candidate, all: Candidate[]): Match | undefined {
     : undefined
 }
 
-export function resolveItem(text: string, catalog: Candidate[], qty?: number): Resolution {
-  const query = tokens(text)
-  const meaningful = query.filter((w) => !NOISE.test(w)).join(" ")
+/**
+ * `fillers`: spoken filler words from the storyline ("irukka", "kudunga"), ignored like units and numbers. Any other
+ * word that matches no product at all (an unknown brand) makes the result a choice of the closest items, never a
+ * direct add: "Sunrise tea" must not put Chakra Gold on the bill.
+ */
+export function resolveItem(text: string, catalog: Candidate[], qty?: number, fillers: string[] = []): Resolution {
+  const skip = new Set(fillers.flatMap(tokens))
+  const query = tokens(text).filter((w) => !NOISE.test(w) && !skip.has(w))
+  const meaningful = query.join(" ")
   // An alias that is exactly what was said ("oil", "sunflower oil") beats one that merely contains it ("coconut oil").
   const exact = (c: Candidate) => (c.aliases.some((a) => tokens(a).join(" ") === meaningful) ? EXACT_BONUS : 0)
   // Aliases first; the product title only when no alias is close.
@@ -123,6 +131,13 @@ export function resolveItem(text: string, catalog: Candidate[], qty?: number): R
   if (best < 0.5) return { resolution: "none", matches: [] }
 
   const top = scored.filter((x) => x.s >= best - TIE).map((x) => x.c).sort((a, b) => b.salesShare - a.salesShare)
+
+  const vocabulary = catalog.flatMap((c) => [...c.aliases.flatMap(tokens), ...tokens(c.title)])
+  const notFound = query.filter((q) => !vocabulary.some((w) => jaroWinkler(q, w) >= TOKEN_MATCH))
+  if (notFound.length) {
+    const offers = top.filter((c) => c.available > 0).slice(0, MAX_OPTIONS).map(toMatch)
+    return offers.length ? { resolution: "choice", matches: offers, not_found: notFound } : { resolution: "none", matches: [], not_found: notFound }
+  }
   const named = top.length === 1
   const usual = named ? top[0] : top[0].salesShare >= AUTO_PICK_SHARE ? top[0] : undefined
   const confirm =

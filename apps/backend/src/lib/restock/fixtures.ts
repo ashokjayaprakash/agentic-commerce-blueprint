@@ -38,6 +38,8 @@ export type MerchantAgentFixture = {
 }
 
 export type CatalogFixture = {
+  /** Spoken filler words the item resolver ignores ("irukka", "kudunga"). */
+  fillerWords?: string[]
   products: {
     title: string
     variants: { sku: string; stock: number; lostSalesThisWeek?: number }[]
@@ -81,3 +83,6 @@ export async function seedLostSales(container: MedusaContainer, catalog: Catalog
     }
   }
 }
+
+/** Filler words for the item resolver, from the storyline's catalog fixture. */
+export const fillerWords = (): string[] => fixture<CatalogFixture>("catalog.json").fillerWords ?? []

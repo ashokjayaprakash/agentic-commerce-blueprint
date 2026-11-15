@@ -379,6 +379,18 @@ export class Counter {
       result,
       cart: this.state.cartView ?? null,
     })
+    // One line per tool call in voice.log, so a live run can be traced afterwards.
+    console.log(
+      JSON.stringify({
+        level: 30,
+        msg: "kc.tool",
+        tool: name,
+        args,
+        resolution: (result as { resolution?: string } | null)?.resolution,
+        error: (result as { error?: string } | null)?.error,
+        bill: this.state.cartView?.lines.map((l) => `${l.title} x${l.quantity}`) ?? [],
+      }),
+    )
     return result
   }
 }

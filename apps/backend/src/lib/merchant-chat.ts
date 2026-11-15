@@ -4,7 +4,7 @@ import { daysLeft, loadShop, priceTrend } from "./kirana/catalog"
 import { resolveItem } from "./kirana/resolve"
 import * as a2a from "./restock/a2a"
 import { startRun, runView } from "./restock/engine"
-import { fixture, loadDistributors } from "./restock/fixtures"
+import { fillerWords, fixture, loadDistributors } from "./restock/fixtures"
 import { merchantFixture } from "./restock/merchant-llm"
 import { getRestockSettings } from "./restock/settings"
 
@@ -46,7 +46,7 @@ async function runTool(x: Ctx, name: string, args: Record<string, string>): Prom
   const { c } = x
   switch (name) {
     case "stock":
-      return resolveItem(args.q ?? "", await loadShop(c))
+      return resolveItem(args.q ?? "", await loadShop(c), undefined, fillerWords())
     case "forecast": {
       const { trendBandPct } = await getRestockSettings(c)
       return (await loadShop(c))

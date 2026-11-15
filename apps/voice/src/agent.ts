@@ -30,6 +30,7 @@ const instructions = `${storyline.brand.persona}
 
 Tools: for any item the shopper names or asks about, call check_stock first (never guess stock or price).
 - resolution "ok": check_stock has already added it to the bill (added_to_bill: true). Do not call update_cart for it; just say the item and the bill total.
+- not_found present (e.g. ["sunrise"]): we do not carry that brand. Say so ("Sunrise illa") and offer the matches with prices; add nothing until the shopper picks one (then accept_offer).
 - resolution "choice": read out the options in the order returned (they are numbered 1, 2, 3 on screen), short name and price, and ask which one. Do not add anything yet.
 - resolution "out": say it is not available and offer the substitute with its price. Do not add anything yet.
 - When an offer is open (a substitute or a choice) and the shopper agrees or picks one, call accept_offer (which = "substitute", or the option number 1-3). One sentence can do both: "okay, then Chakra Gold tea" means accept_offer and check_stock for the tea.
@@ -46,6 +47,7 @@ const lineSchema = z.object({
 const buildTools = (
   counter: Counter,
   acceptOffer: (which: string) => Promise<unknown>,
+  showBill: () => Promise<unknown>,
 ): llm.ToolContextLike<KcState> => {
   const run = (name: ToolName) => async (args: Record<string, unknown>) =>
     counter.invoke(name, args)
@@ -81,17 +83,10 @@ const buildTools = (
       description: "Show the bill and its total.",
       execute: run("get_cart"),
     }),
-    create_checkout: llm.tool({
-      description: "Close the bill for payment (owner confirmed).",
-      execute: run("create_checkout"),
-    }),
-    complete_checkout: llm.tool({
-      description: "Mark the checkout paid (customer paid).",
-      execute: run("complete_checkout"),
-    }),
-    cancel_checkout: llm.tool({
-      description: "Void the open checkout.",
-      execute: run("cancel_checkout"),
+    show_bill_qr: llm.tool({
+      description:
+        "The shopper asked for the bill: show the UPI QR for the bill total on the counter. The customer pays on their phone; nobody else confirms.",
+      execute: async () => showBill(),
     }),
     log_lost_sale: llm.tool({
       description:
@@ -192,8 +187,15 @@ export default defineAgent({
     const models = buildModels()
     let handlePhrase: (text: string) => Promise<boolean> = async () => false
     let acceptOffer: (which: string) => Promise<unknown> = async () => ({ error: "no offer" })
+    /** Bill by voice: the page closes the bill into a checkout and shows the UPI QR (phrase "bill pannu" or the model). */
+    const showBill = async () => {
+      await counter.invoke("get_cart", {})
+      const n = state.cartView?.lines.length ?? 0
+      if (n) void publishData(TOPIC_EVENTS, { type: "checkout", total: state.cartView?.total ?? 0 })
+      return n ? { qr_shown: true, items: n, bill_total: counter.billTotal() } : { error: "The bill is empty." }
+    }
     const agent = new CounterAgent(
-      buildTools(counter, (which) => acceptOffer(which)),
+      buildTools(counter, (which) => acceptOffer(which), () => showBill()),
       (text) => handlePhrase(text),
       (text) => {
         // Screen text: the reply romanised to Tanglish for the page; the voice keeps the Tamil script.
@@ -213,7 +215,10 @@ export default defineAgent({
       // conversation is hands-free. The local Gemma STT has no such signal and is typed-only.
       turnHandling: {
         turnDetection: models.tts ? "stt" : "manual",
-        endpointing: { minDelay: 70 },
+        // A counter has pauses and the agent's own voice in the room: wait before replying and only stop talking
+        // for real speech (storyline voice.turn).
+        endpointing: { minDelay: storyline.voice.turn.endpointingMs },
+        interruption: { minDuration: storyline.voice.turn.interruptMinMs, minWords: storyline.voice.turn.interruptMinWords },
       },
     })
 
@@ -281,10 +286,8 @@ export default defineAgent({
           : ""
       switch (action.kind) {
         case "bill": {
-          await counter.invoke("get_cart", {})
+          await showBill()
           const n = state.cartView?.lines.length ?? 0
-          // The shopper asked for the bill: the page closes it into a checkout and shows the UPI QR.
-          if (n) void publishData(TOPIC_EVENTS, { type: "checkout", total: state.cartView?.total ?? 0 })
           return n ? reply("bill", { n, total: total() }) : reply("billEmpty")
         }
         case "remove": {
@@ -309,6 +312,7 @@ export default defineAgent({
         }
         case "decline":
           state.substitute = undefined
+          state.choice = undefined
           return reply("declined")
         case "accept":
         case "pick":

@@ -579,3 +579,17 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   irukka? | Sari | bill pannu" gives the bill and `checkout` event (total 26500); `/api/counter` checkout for that line
   returns total 26500; "/end" gives goodbye audio then `ended`. `act check` at baseline (storefront tsc 0, lint 16),
   `act test` 27 passed. No browser tools were available, so Start to End in a real browser was not exercised.
+
+## G13 — Counter fixes from the live run (2026-11-15)
+
+- "Sunrise tea" put Chakra Gold on the bill: the resolver treated a half match (only "tea") as confident.
+  `lib/kirana/resolve.ts`: a word that matches no product makes the result a `choice` with `not_found`, never a
+  direct add; spoken fillers come from `fixtures/catalog.json` `fillerWords` (stock route, merchant chat). +1 unit test.
+- "Venaam" after an offer removed the last bill line: `phrases.ts` now declines an open offer (substitute or choice).
+- Constant interruptions in hands-free mode: storyline `voice.turn` (endpointing 600 ms, interruption ≥ 800 ms and
+  ≥ 2 words) replaces the 70 ms endpointing.
+- Old owner-confirm wording and direct checkout tools: replaced by `show_bill_qr` (same path as "bill pannu").
+- Every tool call is logged in `voice.log` as `kc.tool` (args, resolution, error, bill).
+- Checks: `act test` 28/28; text replay of the live run: atta → Pillsbury ₹265; "Sunrise tea" → "Sunrise illanga,
+  Chakra Gold ₹150?" (not added); "Venaam" → declined, bill kept; Chakra Gold added → ₹415; "Chakra Gold venaam…
+  remove" → ₹265; "Bill kudunga" → QR ₹265.
