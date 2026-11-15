@@ -557,6 +557,6 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | G5 | Merchant console | 2 | done | 29c6641 | `/merchant` page, `GET /merchant/summary`, `/api/merchant` |
 | G6 | Spending limit in Medusa Admin | 2 | done | ff74f32 | `GET/POST /admin/restock/settings`, Settings section |
 | G7 | Demo run | solo | done | (this commit) | one API run on slot 0: A2A quotes, Sri Balaji approval, bargaining, 2 POs ₹12,634; browser pass by user |
-| G8 | Distributor chat, PO approval, reject → next best | 1 | done | (this commit) | see docs/RUNLOG.md |
+| G8 | Distributor chat, PO approval, reject → next best | 1 | done | f4e3a63 | see docs/RUNLOG.md |
 | G9 | Merchant chat with tools, no voice | 2 | todo | | |
 | Gate G | Phase F + G review (light) | solo | todo | | |
