@@ -46,6 +46,7 @@ export const storylineSchema = z.object({
       billWords: z.array(z.string()),
       removeWords: z.array(z.string()),
       llmTemperature: z.number().min(0).max(2).optional(),
+      turn: z.object({ endpointingMs: z.number(), interruptMinMs: z.number(), interruptMinWords: z.number() }).optional(),
       tts: z
         .object({ model: z.string(), speaker: z.string(), pace: z.number(), temperature: z.number() })
         .optional(),

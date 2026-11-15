@@ -74,6 +74,11 @@
       "approveFailed": "Approve ஆகல: {error}",
       "declined": "சரி, வேணாம். வேற என்ன வேணும்?",
       "added": "சரி, {item} போட்டுட்டேன். Total {total}. வேற என்ன?"
+    },
+    "turn": {
+      "endpointingMs": 600,
+      "interruptMinMs": 800,
+      "interruptMinWords": 2
     }
   },
   "restock": {

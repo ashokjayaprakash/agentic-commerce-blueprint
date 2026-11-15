@@ -18,6 +18,7 @@ const catalog: Candidate[] = [
   item("SUND", "Sundrop sunflower oil 1 L", 195, 40, 0.29, ["sooriyagandhi ennai", "sunflower oil", "oil", "Sundrop"], "sunflower-oil", "Oil"),
   item("FREE", "Freedom sunflower oil 1 L", 170, 40, 0.28, ["sooriyagandhi ennai", "sunflower oil", "oil", "Freedom"], "sunflower-oil", "Oil"),
   item("COCO", "Coconut oil 500 ml", 150, 30, 0, ["thengai ennai", "coconut oil"], undefined, "Oil"),
+  item("TEA", "Chakra Gold tea 250 g", 150, 20, 1, ["tea thool", "Chakra Gold", "tea"]),
 ]
 
 describe("resolveItem (PRD cases)", () => {
@@ -40,6 +41,13 @@ describe("resolveItem (PRD cases)", () => {
     const r = resolveItem("Gold Winner", catalog)
     expect(r.resolution).toBe("ok")
     expect(r.matches[0].sku).toBe("GOLD")
+  })
+
+  it("unknown brand (Sunrise tea) -> offer Chakra Gold as a choice, never a direct add", () => {
+    const r = resolveItem("Sunrise tea kudunga", catalog, undefined, ["kudunga"])
+    expect(r.resolution).toBe("choice")
+    expect(r.not_found).toEqual(["sunrise"])
+    expect(r.matches[0].sku).toBe("TEA")
   })
 
   it("qty 25 -> confirm", () => {

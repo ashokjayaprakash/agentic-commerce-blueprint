@@ -45,6 +45,9 @@ export const matchPhrase = (
   // A yes while the restock summary waits for approval places the orders.
   if (state.restock?.awaiting && hasAny(padded, yesWords)) return { kind: "approve" }
 
+  // "Venaam" while an offer is open turns the offer down; it never removes a bill line.
+  if ((state.choice?.length || state.substitute) && hasAny(padded, removeWords)) return { kind: "decline" }
+
   // A digit or brand while a choice is open picks that option.
   if (state.choice?.length) {
     const digit = /\b([1-9])\b/.exec(padded)

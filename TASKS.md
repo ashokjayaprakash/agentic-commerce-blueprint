@@ -560,4 +560,5 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | G8 | Distributor chat, PO approval, reject → next best | 1 | done | f4e3a63 | see docs/RUNLOG.md |
 | G9 | Merchant chat with tools, no voice | 2 | done | b7ee198 | `POST /merchant/chat`, `lib/merchant-chat.ts`, chat-only console |
 | G12 | Hands-free counter conversation | solo | done | b81457e | Start/End button, STT turn detection, spoken greeting, Tanglish display, no keypad; see docs/RUNLOG.md |
+| G13 | Counter fixes from the live run | solo | done | (see RUNLOG) | unknown brand → offer; venaam declines offer; turn timing; show_bill_qr; tool log |
 | Gate G | Phase F + G review (light) | solo | todo | | |
