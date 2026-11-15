@@ -13,6 +13,7 @@ import {
   type ToolName,
 } from "./counter.js"
 import { buildModels } from "./models.js"
+import { toDisplay } from "./display.js"
 import { matchPhrase, type PhraseAction } from "./phrases.js"
 
 const TOPIC_EVENTS = "kc.events"
@@ -131,8 +132,34 @@ class CounterAgent extends voice.Agent<KcState> {
   constructor(
     tools: llm.ToolContextLike<KcState>,
     private readonly handlePhrase: (text: string) => Promise<boolean>,
+    private readonly onSpoken: (text: string) => void,
   ) {
     super({ instructions, tools })
+  }
+
+  /** Speak as usual, and hand the full reply text on as soon as it is generated (before it finishes playing). */
+  override async ttsNode(
+    text: ReadableStream<string> | AsyncIterable<string>,
+    modelSettings: voice.ModelSettings,
+  ) {
+    const source =
+      text instanceof ReadableStream
+        ? text
+        : new ReadableStream<string>({
+            async start(out) {
+              for await (const chunk of text) out.enqueue(chunk)
+              out.close()
+            },
+          })
+    let reply = ""
+    const tap = new TransformStream<string, string>({
+      transform: (chunk, out) => {
+        reply += chunk
+        out.enqueue(chunk)
+      },
+      flush: () => this.onSpoken(reply),
+    })
+    return voice.Agent.default.ttsNode(this, source.pipeThrough(tap), modelSettings)
   }
 
   override async onUserTurnCompleted(
@@ -168,13 +195,26 @@ export default defineAgent({
     const agent = new CounterAgent(
       buildTools(counter, (which) => acceptOffer(which)),
       (text) => handlePhrase(text),
+      (text) => {
+        // Screen text: the reply romanised to Tanglish for the page; the voice keeps the Tamil script.
+        const original = text.trim()
+        if (original)
+          void toDisplay(original).then((shown) =>
+            publishData(TOPIC_EVENTS, { type: "display", original, text: shown }),
+          )
+      },
     )
     const session = new voice.AgentSession<KcState>({
       stt: models.stt,
       llm: models.llm,
       tts: models.tts,
       userData: state,
-      turnDetection: "manual",
+      // Sarvam: its VAD signals (flush_signal on the STT) end the shopper's turn, so the mic stays open and the
+      // conversation is hands-free. The local Gemma STT has no such signal and is typed-only.
+      turnHandling: {
+        turnDetection: models.tts ? "stt" : "manual",
+        endpointing: { minDelay: 70 },
+      },
     })
 
     const remember = async (role: "user" | "system", text: string) => {
@@ -243,6 +283,8 @@ export default defineAgent({
         case "bill": {
           await counter.invoke("get_cart", {})
           const n = state.cartView?.lines.length ?? 0
+          // The shopper asked for the bill: the page closes it into a checkout and shows the UPI QR.
+          if (n) void publishData(TOPIC_EVENTS, { type: "checkout", total: state.cartView?.total ?? 0 })
           return n ? reply("bill", { n, total: total() }) : reply("billEmpty")
         }
         case "remove": {
@@ -304,22 +346,10 @@ export default defineAgent({
     // Also as a lasting attribute, so a page that subscribes late still sees the stage.
     await room.localParticipant?.setAttributes({ "kc.stage": config.stage }).catch(() => undefined)
 
-    // Push-to-talk: the clip's transcript lands after the commit (an empty turn that is dropped above), so the
-    // reply is started here, as for typed text. Silence Gemma "transcribes" as a request for audio is ignored.
-    let awaitingTranscript = false
-    session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
-      if (!ev.isFinal || !awaitingTranscript) return
-      const text = ev.transcript.trim()
-      if (!text || /audio (file|clip)|provide the audio/i.test(text)) return
-      awaitingTranscript = false
-      session.clearUserTurn()
-      void (async () => {
-        if (await handlePhrase(text)) return
-        session.generateReply({ userInput: text })
-      })()
-    })
+    // The conversation opens with the greeting from the storyline.
+    if (models.tts) session.say(storyline.voice.greeting)
 
-    // Page controls on kc.ui: push-to-talk release commits the turn; key actions go into the chat context.
+    // Page controls on kc.ui: end of the conversation, restock and payment notes go into the chat context.
     room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
       if (topic !== TOPIC_UI) return
       let msg: { type?: string; action?: string; text?: string; run_id?: string }
@@ -333,30 +363,22 @@ export default defineAgent({
         state.restock = { runId: msg.run_id, awaiting: false }
         void watchRestock(msg.run_id)
       } else if (msg.action === "restock_placed") state.restock = undefined
-      else if (msg.action === "ptt_end") {
-        awaitingTranscript = true
-        session.commitUserTurn()
-      }
-      else if (msg.action === "ptt_cancel") session.clearUserTurn()
-      else if (msg.action === "remove_last" || msg.action === "clear") {
-        // Counter keys # and C: the worker holds the cart secret, so it edits the bill.
-        const lines = state.cartView?.lines ?? []
-        const drop = msg.action === "clear" ? lines : lines.slice(-1)
-        if (drop.length) {
-          void counter.invoke("update_cart", {
-            items: drop.map((l) => ({ variant_id: l.variant_id, quantity: 0 })),
-          })
-        }
-        state.substitute = undefined
-        if (msg.action === "clear") state.choice = undefined
+      else if (msg.action === "end") {
+        // End of the conversation: say goodbye, then tell the page it can switch the mic off and disconnect.
+        void (async () => {
+          if (models.tts) {
+            session.interrupt()
+            await session.say(storyline.voice.goodbye).waitForPlayout().catch(() => undefined)
+          }
+          publishData(TOPIC_EVENTS, { type: "ended" })
+        })()
       } else if (msg.action === "paid" || msg.action === "new_bill") {
         // The checkout was completed (or abandoned) from the page: the next item starts a fresh bill.
         state.cart = state.cartView = state.checkout = undefined
         state.substitute = state.choice = undefined
         if (msg.action === "new_bill") state.restock = undefined
         void remember("system", msg.text ?? `Owner action: ${msg.action}`)
-      } else if (msg.action !== "ptt_start")
-        void remember("system", msg.text ?? `Owner action: ${msg.action}`)
+      } else void remember("system", msg.text ?? `Owner action: ${msg.action}`)
     })
   },
 })

@@ -555,3 +555,27 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
 - Checks (text probe, one room): atta out → Pillsbury offered; "Aa okay thaan adhu eduthukalaam, adhukkappuram Chakra
   Gold tea thool irundha kudunga" → Pillsbury + tea, total ₹415; oil choice → Gold Winner ₹595; "bill pannu" → 3 items
   ₹595. A/B voice samples generated for the user (v3 romanised vs v3 Tamil vs v4-flash gokul / aravind).
+
+## G12 — Hands-free counter conversation (2026-11-15)
+
+- Page (`counter/`): push-to-talk, keypad (D Pay, B QR, C Clr, # Del, Hold), key-hint row and all key handlers removed.
+  A "Start conversation" button fetches a token, connects (a fresh room per start), opens the mic once and keeps it
+  live; "End conversation" sends `end`, the worker says the goodbye, then the page mutes the mic and disconnects. Typed
+  input, Reset data, Play demo (starts the conversation first), the restock card and the phone's Pay button stay.
+- Worker (`apps/voice`): Sarvam stage uses `turnHandling.turnDetection "stt"` (endpointing 70 ms) with `flushSignal` and
+  `highVadSensitivity` on the STT; barge-in is the session default. `HandsFreeSTT` (`models.ts`) drops the extra
+  START_OF_SPEECH the plugin emits when a transcript follows END_SPEECH; without it the turn never ended (no reply).
+  Greeting (`voice.greeting`) is spoken by `session.say` on join; goodbye (`voice.goodbye`) on `end`. Both are in
+  `storylines/kirana-inr/storyline.json` (core schema: optional fields).
+- Display: `ttsNode` taps each reply text; `display.ts` calls Sarvam `POST /transliterate` (ta-IN to en-IN, key header
+  `api-subscription-key`) and publishes `kc.events {type:"display", original, text}` about 1-2 s after the reply starts;
+  the page swaps the Tamil bubble for the Tanglish text, original kept if the call fails. Latin-only text skips the call.
+  Sarvam's romanisation is imperfect (for example "chhe" for "irukku", "Rs. 265").
+- "bill pannu" now goes straight to checkout: the worker publishes `{type:"checkout"}`, the page runs its checkout and shows
+  the UPI QR (no owner D step); fixed reply `bill` says to scan and pay.
+- Local Gemma stage: manual turn detection and no greeting; mic does nothing there (typed text works). Not pursued.
+- Checks: wav probe `atta.wav` with no commit message gets transcript, check_stock (out, Pillsbury offered), spoken reply;
+  greeting audio, transcript and display event arrive before the probe sends anything; text probe "Aashirvaad atta 5 kg
+  irukka? | Sari | bill pannu" gives the bill and `checkout` event (total 26500); `/api/counter` checkout for that line
+  returns total 26500; "/end" gives goodbye audio then `ended`. `act check` at baseline (storefront tsc 0, lint 16),
+  `act test` 27 passed. No browser tools were available, so Start to End in a real browser was not exercised.

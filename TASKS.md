@@ -559,4 +559,5 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | G7 | Demo run | solo | done | 6525fa0 | one API run on slot 0: A2A quotes, Sri Balaji approval, bargaining, 2 POs ₹12,634; browser pass by user |
 | G8 | Distributor chat, PO approval, reject → next best | 1 | done | f4e3a63 | see docs/RUNLOG.md |
 | G9 | Merchant chat with tools, no voice | 2 | done | b7ee198 | `POST /merchant/chat`, `lib/merchant-chat.ts`, chat-only console |
+| G12 | Hands-free counter conversation | solo | done | (this commit) | Start/End button, STT turn detection, spoken greeting, Tanglish display, no keypad; see docs/RUNLOG.md |
 | Gate G | Phase F + G review (light) | solo | todo | | |

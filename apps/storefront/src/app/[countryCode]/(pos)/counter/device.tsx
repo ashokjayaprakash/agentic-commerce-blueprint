@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { okLines, rupees, type Bill } from "./bill"
 
-export type Phase = "shopping" | "review" | "qr" | "paid"
+export type Phase = "shopping" | "qr" | "paid"
 export type StatusMode = "" | "listening" | "thinking" | "speaking"
 
 /** Total in rupees that counts up and bumps when it changes (the sample's total animation). */
@@ -74,23 +74,6 @@ export const Device = ({
           <div className="hdr">
             <b>Kirana Commerce</b>
             <span className="lang">TA · EN</span>
-          </div>
-          <div className="keys">
-            <span>
-              <i>D</i>Pay
-            </span>
-            <span>
-              <i>B</i>QR
-            </span>
-            <span>
-              <i>C</i>Clr
-            </span>
-            <span>
-              <i>#</i>Del
-            </span>
-            <span>
-              <i>Hold</i>Ask
-            </span>
           </div>
           <div className="body">
             <p className="label">YOUR BILL</p>
@@ -163,9 +146,6 @@ export const Device = ({
             <div className="total">
               <span>{`TOTAL · ${items} ITEM${items === 1 ? "" : "S"}`}</span>
               <AnimatedTotal rupeeTotal={totalMinor / 100} />
-            </div>
-            <div className={`review${phase === "review" ? " show" : ""}`}>
-              Owner: check the bill, press <b>D</b> to confirm
             </div>
             <div className={`overlay${phase === "qr" ? " show" : ""}`}>
               <span className="eyebrow2">SCAN TO PAY · ANY UPI APP</span>

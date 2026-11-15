@@ -1,7 +1,7 @@
 "use client"
 
 import { LiveKitRoom, useRoomContext } from "@livekit/components-react"
-import { RoomEvent, type LocalTrackPublication } from "livekit-client"
+import { ConnectionState, RoomEvent } from "livekit-client"
 import QRCode from "qrcode"
 import { useCallback, useEffect, useRef, useState } from "react"
 
@@ -29,6 +29,9 @@ export type CounterProps = {
   upiVpa: string
   adminRestockUrl: string
 }
+
+/** The page owns the room connection: Start fetches a token and connects, End disconnects. */
+type Link = { connect: () => Promise<void>; disconnect: () => void }
 
 const TOPIC_EVENTS = "kc.events"
 const TOPIC_UI = "kc.ui"
@@ -135,7 +138,7 @@ const Switch = ({ on, label, set }: { on: boolean; label: string; set: (v: boole
   </button>
 )
 
-const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
+const Counter = ({ storeName, upiVpa, adminRestockUrl, connect, disconnect }: CounterProps & Link) => {
   const room = useRoomContext()
 
   const [bill, setBillState] = useState<Bill>(emptyBill)
@@ -144,7 +147,8 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const [thread, setThread] = useState<ThreadItem[]>([])
   const [lost, setLost] = useState(0)
   const [latency, setLatency] = useState("–")
-  const [held, setHeld] = useState(false)
+  const [live, setLive] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [dark, setDark] = useState(false)
@@ -168,7 +172,11 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const cartRef = useRef<CartView | null>(null)
   const phaseRef = useRef<Phase>("shopping")
   const checkoutRef = useRef<{ id: string; total: number } | null>(null)
-  const heldRef = useRef(false)
+  const liveRef = useRef(false)
+  const confirmRef = useRef<() => Promise<void>>(async () => undefined)
+  const endedRef = useRef<(() => void) | undefined>(undefined)
+  // Tanglish text for each Tamil-script reply, from the worker's `display` events.
+  const displayRef = useRef(new Map<string, string>())
   const waitingRef = useRef(false)
   const voiceRef = useRef(true)
   // Stage 2: the worker speaks (Bulbul), so the browser voice stays silent.
@@ -269,6 +277,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   /** Typed (or scripted) shopper line: shows the bubble and sends the text to the agent. */
   const send = useCallback(
     (text: string, label = "CUSTOMER") => {
+      if (!liveRef.current) {
+        event("Press Start conversation first", false)
+        return
+      }
       push({
         id: uid(),
         kind: "msg",
@@ -301,7 +313,12 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       topic?: string
     ) => {
       if (topic !== TOPIC_EVENTS) return
-      let ev: ToolEvent | { type: "restock"; run: RestockRun }
+      let ev:
+        | ToolEvent
+        | { type: "restock"; run: RestockRun }
+        | { type: "display"; original: string; text: string }
+        | { type: "checkout"; total: number }
+        | { type: "ended" }
       try {
         ev = JSON.parse(new TextDecoder().decode(payload)) as typeof ev
       } catch {
@@ -317,6 +334,28 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
         applyRun.current(ev.run)
         return
       }
+      if (ev.type === "display") {
+        // The reply in Tanglish replaces the Tamil-script bubble (or the bubble that lands next).
+        const { original, text } = ev
+        displayRef.current.set(original, text)
+        setThread((t) =>
+          t.map((x) =>
+            x.kind === "msg" && x.role === "agent" && x.text === original
+              ? { ...x, text }
+              : x
+          )
+        )
+        return
+      }
+      if (ev.type === "checkout") {
+        // The shopper asked for the bill by voice: close it into a checkout and show the QR.
+        void confirmRef.current()
+        return
+      }
+      if (ev.type === "ended") {
+        endedRef.current?.()
+        return
+      }
       if (ev.type !== "tool") return
       setBill(applyEvent(billRef.current, ev))
       if (ev.cart) setCart(ev.cart)
@@ -324,14 +363,6 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
         const count = (ev.result as { weekCount?: number } | undefined)
           ?.weekCount
         if (typeof count === "number") setLost(count)
-      }
-      if (
-        ev.name === "get_cart" &&
-        phaseRef.current === "shopping" &&
-        ev.cart?.lines.length &&
-        !hasOpenChoice(billRef.current)
-      ) {
-        setPhase("review")
       }
       const result = (ev.result ?? {}) as {
         resolution?: string
@@ -374,8 +405,9 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
 
     room.registerTextStreamHandler("lk.transcription", async (reader) => {
       const attrs = reader.info.attributes ?? {}
-      const text = (await reader.readAll()).trim()
-      if (!text) return
+      const original = (await reader.readAll()).trim()
+      if (!original) return
+      const text = displayRef.current.get(original) ?? original
       const id = `seg-${attrs["lk.segment_id"] ?? uid()}`
       // A customer line transcribes this page's own mic track; with TTS on, the agent's speech carries its own track id.
       const trackId = attrs["lk.transcribed_track_id"]
@@ -400,13 +432,17 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
         next[at] = item
         return next
       })
-      if (!isUser) {
+      if (isUser) {
+        // A spoken turn has ended: the agent is working on it.
+        sentAt.current = performance.now()
+        setWait(true)
+      } else {
         if (sentAt.current) {
           setLatency(`${Math.round(performance.now() - sentAt.current)} ms`)
           sentAt.current = 0
         }
         setWait(false)
-        speak(text)
+        speak(original)
       }
     })
     return () => {
@@ -422,17 +458,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   // Greeting, clock, and the lost-sales count from the forecast.
   const greeted = useRef(false)
   useEffect(() => {
-    // Said once per page load (strict mode runs effects twice in dev); the agent itself never greets.
+    // Once per page load (strict mode runs effects twice in dev); the agent greets by voice when Start is pressed.
     if (!greeted.current) {
       greeted.current = true
       event("Customer at the counter")
-      push({
-        id: uid(),
-        kind: "msg",
-        role: "agent",
-        label: "SOUNDBOX AGENT",
-        text: "Vanakkam! Murugan Stores. Enna venum?",
-      })
     }
     void loadForecast().then((items) => setLost(aashirvaadLost(items)))
     t0.current = Date.now()
@@ -445,7 +474,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       )
     }, 1000)
     return () => clearInterval(clock)
-  }, [event, push])
+  }, [event])
 
   // Fly-in for each new bill line.
   useEffect(() => {
@@ -469,18 +498,10 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
 
   const confirm = useCallback(async () => {
     const lines = cartRef.current?.lines ?? []
-    if (busy.current || !["shopping", "review"].includes(phaseRef.current))
-      return
+    if (busy.current || phaseRef.current !== "shopping") return
     if (!lines.length || hasOpenChoice(billRef.current)) return
     busy.current = true
     try {
-      push({
-        id: uid(),
-        kind: "msg",
-        role: "owner",
-        label: "OWNER · KEY D",
-        text: "Confirm",
-      })
       const res = await post({
         action: "checkout",
         lines: lines.map((l) => ({
@@ -501,16 +522,15 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       setCheckoutBoth(co)
       setPhase("qr")
       tick()
-      event("Bill confirmed by owner")
-      sendUi("owner_confirmed", {
+      event("Bill closed, QR ready")
+      sendUi("bill_closed", {
         total,
-        text: `Owner confirmed, QR for ${rupees(total)}`,
+        text: `The shopper asked for the bill; the QR for ${rupees(total)} is on the screen.`,
       })
-      agentSay(`Total ${total} rupees. QR ready.`)
     } finally {
       busy.current = false
     }
-  }, [push, event, sendUi, agentSay, storeName, upiVpa])
+  }, [event, sendUi, storeName, upiVpa])
 
   const pay = useCallback(async () => {
     const co = checkoutRef.current
@@ -612,15 +632,8 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     flown.current.clear()
     sendUi("new_bill", { text: "New bill started for the next customer." })
     event("Customer at the counter")
-    push({
-      id: uid(),
-      kind: "msg",
-      role: "agent",
-      label: "SOUNDBOX AGENT",
-      text: "Vanakkam! Murugan Stores. Enna venum?",
-    })
     t0.current = Date.now()
-  }, [sendUi, event, push])
+  }, [sendUi, event])
 
   /** Reset data: backend demo reset, then a fresh bill. */
   const resetData = useCallback(async () => {
@@ -636,102 +649,65 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
     (n: number) => {
       if (phaseRef.current !== "shopping" || !hasOpenChoice(billRef.current))
         return
-      send(String(n), "CUSTOMER · KEYPAD")
+      send(String(n), "CUSTOMER · TAP")
     },
     [send]
   )
 
-  // --- push to talk -------------------------------------------------------------------------------------------
+  // --- conversation -------------------------------------------------------------------------------------------
 
-  const micPub = useRef<LocalTrackPublication | undefined>(undefined)
-  const pttStart = useCallback(async () => {
-    if (heldRef.current || phaseRef.current !== "shopping") return
-    heldRef.current = true
-    setHeld(true)
-    // Stop the browser voice before the mic opens, or the agent hears itself.
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
-    setSpeaking(false)
+  /** Start: connect to the room (the agent joins and greets), then open the mic once and keep it live. */
+  const startTalk = useCallback(async () => {
+    if (liveRef.current || starting) return
+    setStarting(true)
     try {
-      const lp = room.localParticipant
-      if (!micPub.current)
-        micPub.current = await lp.setMicrophoneEnabled(true, {
+      await connect()
+      for (let i = 0; i < 100 && room.state !== ConnectionState.Connected; i++)
+        await wait(100)
+      if (room.state !== ConnectionState.Connected) throw new Error("no room")
+      liveRef.current = true
+      setLive(true)
+      try {
+        await room.localParticipant.setMicrophoneEnabled(true, {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
         })
-      else await micPub.current.unmute()
-      setMicReady(true)
-      if (!heldRef.current) await micPub.current?.mute()
+        setMicReady(true)
+      } catch {
+        setMicReady(false)
+        event("Microphone not available; type instead", false)
+      }
     } catch {
-      setMicReady(false)
-      event("Microphone not available; type instead", false)
+      disconnect()
+      event("Voice room is not available (is `act run voice` running?)", false)
+    } finally {
+      setStarting(false)
     }
-    sendUi("ptt_start")
-  }, [room, sendUi, event])
+  }, [connect, disconnect, room, event, starting])
 
-  const pttEnd = useCallback(async () => {
-    if (!heldRef.current) return
-    heldRef.current = false
-    setHeld(false)
-    await wait(300) // keep the tail of the last word
-    await micPub.current?.mute()
-    sentAt.current = performance.now()
-    setWait(true)
-    sendUi("ptt_end")
-  }, [sendUi])
-
-  // --- keys ---------------------------------------------------------------------------------------------------
-
-  const actions = useRef({
-    confirm,
-    pay,
-    newBill,
-    pick,
-    pttStart,
-    pttEnd,
-    sendUi,
-  })
-  actions.current = { confirm, pay, newBill, pick, pttStart, pttEnd, sendUi }
+  /** End: the agent says goodbye, then the mic goes off and the room disconnects. */
+  const endTalk = useCallback(async () => {
+    if (!liveRef.current) return
+    liveRef.current = false
+    setLive(false)
+    sendUi("end")
+    // "ended" comes once the goodbye has played; the timeout covers a worker that is gone.
+    await new Promise<void>((resolve) => {
+      endedRef.current = resolve
+      window.setTimeout(resolve, 12000)
+    })
+    endedRef.current = undefined
+    await wait(500)
+    await room.localParticipant.setMicrophoneEnabled(false).catch(() => undefined)
+    disconnect()
+    setWait(false)
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+  }, [room, sendUi, disconnect])
 
   useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (
-        (e.target as HTMLElement).tagName === "INPUT" ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey
-      )
-        return
-      const a = actions.current
-      const k = e.key.toLowerCase()
-      if (e.key === " ") {
-        e.preventDefault()
-        if (!e.repeat) void a.pttStart()
-      } else if (["1", "2", "3"].includes(k)) a.pick(Number(k))
-      else if (k === "d" || k === "b") void a.confirm()
-      else if (k === "p") void a.pay()
-      else if (k === "r") a.newBill()
-      else if (k === "#" || k === "backspace") {
-        if (phaseRef.current === "shopping" || phaseRef.current === "review")
-          a.sendUi("remove_last")
-      } else if (k === "c") {
-        if (phaseRef.current === "shopping" || phaseRef.current === "review") {
-          a.sendUi("clear")
-          setBill(emptyBill)
-          setPhase("shopping")
-        }
-      }
-    }
-    const up = (e: KeyboardEvent) => {
-      if (e.key === " ") void actions.current.pttEnd()
-    }
-    document.addEventListener("keydown", down)
-    document.addEventListener("keyup", up)
-    return () => {
-      document.removeEventListener("keydown", down)
-      document.removeEventListener("keyup", up)
-    }
-  }, [])
+    confirmRef.current = confirm
+  }, [confirm])
 
   // --- play demo ----------------------------------------------------------------------------------------------
 
@@ -752,6 +728,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       setDemo(false)
       return
     }
+    if (!liveRef.current) await startTalk()
     if (phaseRef.current === "paid") newBill()
     const run = ++demoRun.current
     setDemo(true)
@@ -786,19 +763,17 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
 
   // --- render -------------------------------------------------------------------------------------------------
 
-  const status: { mode: StatusMode; text: string } = held
-    ? { mode: "listening", text: "Listening…" }
-    : waiting
+  const status: { mode: StatusMode; text: string } = waiting
     ? { mode: "thinking", text: "Thinking…" }
     : speaking
     ? { mode: "speaking", text: "Speaking" }
-    : phase === "review"
-    ? { mode: "thinking", text: "Owner review" }
     : phase === "qr"
     ? { mode: "thinking", text: "Waiting for payment" }
     : phase === "paid"
     ? { mode: "", text: "Paid · stock updated" }
-    : { mode: "", text: "Ready · hold to talk" }
+    : live
+    ? { mode: "listening", text: "Listening…" }
+    : { mode: "", text: "Ready · press Start" }
 
   const qrItems = okLines(bill)
     .map((l) => `${l.name} ${rupees((l.unit * l.quantity) / 100)}`)
@@ -873,10 +848,11 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
           latency={latency}
           lost={lost}
           sarvam={sarvam}
-          held={held}
+          live={live}
+          starting={starting}
           micReady={micReady}
-          onMicDown={() => void pttStart()}
-          onMicUp={() => void pttEnd()}
+          onStart={() => void startTalk()}
+          onEnd={() => void endTalk()}
           onSend={(t) => send(t)}
           onRestart={newBill}
           onRestock={() => void runRestock()}
@@ -887,31 +863,26 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   )
 }
 
-/** Joins a LiveKit room with a token from /api/livekit/token, then renders the counter. */
+/** The counter inside a LiveKit room that connects on Start (token from /api/livekit/token) and drops on End. */
 export const CounterClient = (props: CounterProps) => {
   const [conn, setConn] = useState<Token | null>(null)
-  const [error, setError] = useState("")
-  const asked = useRef(false)
 
-  useEffect(() => {
-    if (asked.current) return
-    asked.current = true
-    fetch("/api/livekit/token")
-      .then((r) => r.json() as Promise<Token>)
-      .then(setConn)
-      .catch(() => setError("Voice room is not available (is `act run voice` running?)"))
+  const connect = useCallback(async () => {
+    const res = await fetch("/api/livekit/token")
+    if (!res.ok) throw new Error("token")
+    setConn((await res.json()) as Token)
   }, [])
+  const disconnect = useCallback(() => setConn(null), [])
 
-  if (!conn) {
-    return (
-      <div className="kc">
-        <p style={{ padding: 40 }}>{error || "Connecting to the counter…"}</p>
-      </div>
-    )
-  }
   return (
-    <LiveKitRoom serverUrl={conn.url} token={conn.token} connect audio={false} video={false}>
-      <Counter {...props} />
+    <LiveKitRoom
+      serverUrl={conn?.url}
+      token={conn?.token}
+      connect={conn !== null}
+      audio={false}
+      video={false}
+    >
+      <Counter {...props} connect={connect} disconnect={disconnect} />
     </LiveKitRoom>
   )
 }

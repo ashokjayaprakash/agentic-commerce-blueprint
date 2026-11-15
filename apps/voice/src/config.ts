@@ -8,6 +8,9 @@ export type VoiceStoryline = {
   voice: {
     language: string
     sttPrompt: string
+    /** Spoken by the worker when the conversation starts and when it ends. */
+    greeting: string
+    goodbye: string
     yesWords: string[]
     billWords: string[]
     removeWords: string[]
