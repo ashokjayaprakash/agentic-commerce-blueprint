@@ -43,7 +43,7 @@ export async function GET(_req: MedusaRequest, res: MedusaResponse) {
       "/products": {
         get: {
           operationId: "searchProducts",
-          summary: "Search products by text. Works signed out. Prices are in EUR.",
+          summary: "Search products by text. Works signed out. Prices are in the store currency.",
           security: [{ session: [] }],
           parameters: [
             { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Search text, e.g. shirt" },

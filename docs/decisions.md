@@ -4,3 +4,10 @@
 - 2026-11-15: `pnpm-workspace.yaml` includes `packages/*` only; storylines are data directories, not workspace packages.
 - 2026-11-15: Backend logs `storyline=<id>` at boot from `apps/backend/medusa-config.ts` (Medusa has no project-level loaders dir); storefront reads the brand through `src/lib/storyline.ts` (`STORE_NAME`), same value as before.
 - 2026-11-15: The ESLint `no-restricted-imports` rule for storylines is deferred until a storyline ships code (nothing to restrict while storylines are JSON).
+- 2026-11-15: Money formats with `Intl.NumberFormat(region.locale, {style:"currency", currency})` and the currency's own minor-unit digits; fashion-eur's locale `en-US` renders EUR as "€25.00", identical to the old hand-built string, so the locale stayed as is.
+- 2026-11-15: The agent's `assertEur` guard is removed outright (not generalised to "must equal the region currency"): the checkout's own currency is used for formatting and token minting, with the storyline currency as the fallback.
+- 2026-11-15: Client code (assistant cards, search-client) can't import the server-only storyline, so `next.config.js` inlines `NEXT_PUBLIC_STORE_CURRENCY` and `NEXT_PUBLIC_STORE_LOCALE` from the manifest at build time (no `.env` entry).
+- 2026-11-15: The search index currencies are `[region currency, "usd"]` in both backend and storefront (the old list was `["eur","usd"]`); the region currency stays first, the fallback.
+- 2026-11-15: Env vars `AGENT_MAX_TRANSACTION_EUR` / `AGENT_MAX_24H_EUR` keep their names so existing `.env` files keep working; their amount is read in the storyline currency. Renaming is left to B5/E1.
+- 2026-11-15: The product-search tokenizer uses the Unicode currency-symbol class `\p{Sc}` instead of listing `€$£`; the backend gets a small `src/lib/money.ts` (none existed) and the storefront reuses `lib/util/money.ts`.
+- 2026-11-15: Return/order summaries that said "€" now format the quote's own currency, and the card `toMinor` parser still assumes an en-style "69.00" display string (fine for `en-US`; revisit for comma-decimal locales).

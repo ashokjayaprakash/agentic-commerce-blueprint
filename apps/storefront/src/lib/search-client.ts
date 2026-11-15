@@ -11,7 +11,9 @@ export const PRODUCT_INDEX_NAME = "product"
  * The currencies the product index holds prices in, one field set each. Keep
  * in sync with `PRICE_CURRENCIES` in the backend's `src/search/product.ts`.
  */
-export const SEARCH_PRICE_CURRENCIES = ["eur", "usd"]
+export const SEARCH_PRICE_CURRENCIES = Array.from(
+  new Set([process.env.NEXT_PUBLIC_STORE_CURRENCY ?? "usd", "usd"])
+)
 
 export type PriceField =
   | "min_price"

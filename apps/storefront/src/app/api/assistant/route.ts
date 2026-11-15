@@ -15,6 +15,7 @@ import { autonomyLevel } from "@lib/ai/policy"
 import { buildTools, runReturnStep } from "@lib/ai/tools"
 import { retrieveCustomer } from "@lib/data/customer"
 import { sessionFromRequest } from "@lib/ai/wallet"
+import { storyline } from "@lib/storyline"
 
 export const dynamic = "force-dynamic"
 
@@ -32,13 +33,13 @@ const rateLimited = (key: string) => {
 
 const instructions = (pageProduct?: { handle: string; title: string }, firstName?: string) =>
   `
-You are the shopping assistant for a Medusa store. All prices are EUR. Help customers discover products, build a cart and, when enabled, complete the purchase.
+You are the shopping assistant for a Medusa store. All prices are in ${storyline.region.currencyCode.toUpperCase()}. Help customers discover products, build a cart and, when enabled, complete the purchase.
 
 GROUNDING (never break):
 - Mention products, variants, prices, stock, shipping and return terms only if a tool returned them in this conversation. Otherwise say you don't know.
 - Never invent ids. Cart tools accept only variantIds returned by searchCatalog/getProduct.
 - Catalog search is literal: if it returns nothing, retry once with a shorter or singular term (e.g. "sweatshirt") before saying nothing matches.
-- Prices in tool results are already formatted in euros; quote them as given, don't recompute.
+- Prices in tool results are already formatted as money; quote them as given, don't recompute.
 
 AUTONOMY: ${autonomyLevel()}
 - L0: discovery only. Recommend products with their links; don't add to a cart.

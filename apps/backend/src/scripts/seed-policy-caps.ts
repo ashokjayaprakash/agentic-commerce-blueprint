@@ -1,5 +1,6 @@
 import { ExecArgs } from "@medusajs/framework/types"
 import type AgentTrustModuleService from "../modules/agent-trust/service"
+import { storyline } from "../lib/storyline"
 
 const list = (value?: string) =>
   (value ?? "")
@@ -7,15 +8,20 @@ const list = (value?: string) =>
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
 
-// Global cap row from AGENT_MAX_*; amounts in EUR in env, minor units in the table.
+const minorFactor =
+  10 **
+  (new Intl.NumberFormat("en", { style: "currency", currency: storyline.region.currencyCode }).resolvedOptions()
+    .maximumFractionDigits ?? 2)
+
+// Global cap row from AGENT_MAX_*; amounts in the storyline currency in env, minor units in the table.
 export default async function seedPolicyCaps({ container }: ExecArgs) {
   const trust = container.resolve<AgentTrustModuleService>("agentTrust")
   const cap = {
     scope: "global" as const,
     scope_ref: null,
     max_transaction_minor:
-      Math.round((Number(process.env.AGENT_MAX_TRANSACTION_EUR) || 200) * 100),
-    max_24h_minor: Math.round((Number(process.env.AGENT_MAX_24H_EUR) || 0) * 100),
+      Math.round((Number(process.env.AGENT_MAX_TRANSACTION_EUR) || 200) * minorFactor),
+    max_24h_minor: Math.round((Number(process.env.AGENT_MAX_24H_EUR) || 0) * minorFactor),
     max_items: Number(process.env.AGENT_MAX_ITEMS) || 10,
     blocked_categories: list(process.env.AGENT_BLOCKED_CATEGORIES),
   }

@@ -1,5 +1,6 @@
 import type { SearchTypes } from "@medusajs/framework/types";
 import { QueryContext, search } from "@medusajs/framework/utils";
+import { storyline } from "../../lib/storyline";
 
 /**
  * The currencies the index holds prices in. Each gets its own set of price
@@ -7,9 +8,11 @@ import { QueryContext, search } from "@medusajs/framework/utils";
  * change: the module reindexes on the next boot. Keep in sync with the
  * storefront's `SEARCH_PRICE_CURRENCIES`.
  */
-export const PRICE_CURRENCIES = ["eur", "usd"] as const;
+export const PRICE_CURRENCIES: string[] = [
+  ...new Set([storyline.region.currencyCode.toLowerCase(), "usd"]),
+];
 
-export type PriceCurrency = (typeof PRICE_CURRENCIES)[number];
+export type PriceCurrency = string;
 
 // Read once per currency, since the Pricing Module calculates for a single
 // currency per query.

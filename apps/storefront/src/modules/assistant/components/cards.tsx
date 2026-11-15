@@ -6,6 +6,8 @@ import { loadStripe } from "@stripe/stripe-js/pure"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
+import { formatMoney } from "@lib/util/money"
+
 /** Cards render tool output only, never model text (DESIGN §2 principle 4). */
 
 export type Variant = { variantId: string; title: string; price: string; inStock: boolean }
@@ -274,10 +276,14 @@ export function RefusalCard({ refusal }: { refusal: Refusal }) {
   )
 }
 
-/** ---------- money helpers (display strings come from tools, e.g. "€69.00") ---------- */
+/** ---------- money helpers (display strings come from tools, formatted in the store locale) ---------- */
 
 export const toMinor = (s: string | undefined) => Math.round(parseFloat((s ?? "").replace(/[^0-9.]/g, "") || "0") * 100)
-export const fmt = (minor: number) => `€${(minor / 100).toFixed(2)}`
+const STORE_CURRENCY = process.env.NEXT_PUBLIC_STORE_CURRENCY ?? "usd"
+const STORE_LOCALE = process.env.NEXT_PUBLIC_STORE_LOCALE ?? "en-US"
+export const fmt = (minor: number, currency: string = STORE_CURRENCY) => formatMoney(minor, currency, STORE_LOCALE)
+/** A major-unit amount (e.g. "25.00" or 25) in the given currency. */
+const fmtMajor = (amount: string | number, currency?: string) => fmt(Math.round(Number(amount) * 100), currency)
 
 /** What a card knows about a variant, learned from earlier catalog results. */
 export type VariantInfo = { title: string; size: string; image?: string }
@@ -634,7 +640,7 @@ function PayForm({
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const cap = `€${total.toFixed(2)}`
+  const cap = fmtMajor(total)
   const limit = capMinor ? `up to ${fmt(capMinor)}` : "up to the agent spending limit"
 
   const pay = async () => {
@@ -738,7 +744,7 @@ export function PaymentCard({
   return (
     <div className="max-w-sm rounded-xl border border-mira-line bg-white p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-mira-ink">Pay €{total.toFixed(2)}</h3>
+        <h3 className="text-sm font-bold text-mira-ink">Pay {fmtMajor(total, currency)}</h3>
         <span className="rounded-full bg-mira-accentSoft px-2 py-0.5 text-xs font-semibold text-mira-accent">Test mode</span>
       </div>
       {stripeKey ? (
@@ -926,7 +932,7 @@ function ReturnLine({ item }: { item: ReturnItem }) {
         <div className="truncate font-semibold text-mira-ink">{item.title}</div>
         <div className="text-xs text-mira-ink2">
           {item.variant && `Size ${item.variant} · `}
-          {item.quantity} × €{item.unit_price}
+          {item.quantity} × {fmtMajor(item.unit_price)}
         </div>
       </div>
     </div>
@@ -999,7 +1005,7 @@ export function ReturnQuote({ quote, onSend, disabled }: { quote: ReturnQuoteDat
         </div>
         <div className="flex justify-between font-bold text-mira-ink">
           <dt>Refund</dt>
-          <dd>€{quote.refund.amount}</dd>
+          <dd>{fmtMajor(quote.refund.amount, quote.refund.currency)}</dd>
         </div>
         <div className="text-xs">To your original payment (Stripe, test mode) once it arrives.</div>
       </dl>
@@ -1046,7 +1052,7 @@ export function ReturnConfirmed({ result }: { result: ReturnResult & { return: {
       </div>
       <div className="flex justify-between border-t border-mira-line pt-2 font-bold text-mira-ink">
         <span>Refund on arrival</span>
-        <span>€{quote.refund.amount}</span>
+        <span>{fmtMajor(quote.refund.amount, quote.refund.currency)}</span>
       </div>
       <div className="text-xs text-mira-ink2">Back to your original payment (Stripe, test mode).</div>
     </div>

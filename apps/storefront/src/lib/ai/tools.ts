@@ -9,6 +9,8 @@ import { atLeast, autonomyRefusal, backendRefusal, PolicyRefusal } from "./polic
 import { clearConsent, getConsents, markConsentUsed, recordConsent } from "./consent-client"
 import { AGENTIC_UCP_BASE_URL } from "./config"
 import { UcpError, ucpGet, ucpPost, ucpPut } from "./ucp-client"
+import { convertToLocale, formatMoney } from "@lib/util/money"
+import { storyline } from "@lib/storyline"
 import { rememberVariant, type Session } from "./wallet"
 
 /**
@@ -53,15 +55,10 @@ type UcpResource = {
   created_at?: string
 }
 
-const eur = (minor: number) => `€${(minor / 100).toFixed(2)}`
+const money = (minor: number, currency = storyline.region.currencyCode) =>
+  formatMoney(minor, currency, storyline.region.locale)
 const totalMinor = (r: UcpResource) => r.totals.find((t) => t.type === "total")?.amount ?? 0
 const subtotalMinor = (r: UcpResource) => r.totals.find((t) => t.type === "subtotal")?.amount ?? 0
-
-const assertEur = (r: UcpResource) => {
-  if (r.currency?.toLowerCase() !== "eur") {
-    throw new PolicyRefusal("agent_currency", "The shopping agent only handles EUR orders.")
-  }
-}
 
 const summary = (r: UcpResource) => ({
   id: r.id,
@@ -70,10 +67,10 @@ const summary = (r: UcpResource) => ({
     variantId: l.item.id,
     title: l.item.title,
     quantity: l.quantity,
-    unitPrice: eur(l.item.price),
+    unitPrice: money(l.item.price, r.currency),
   })),
-  subtotal: eur(subtotalMinor(r)),
-  total: eur(totalMinor(r)),
+  subtotal: money(subtotalMinor(r), r.currency),
+  total: money(totalMinor(r), r.currency),
   needs: (r.messages ?? []).filter((m) => m.type === "error").map((m) => m.code),
 })
 
@@ -196,7 +193,6 @@ export const confirmPurchase = async (ctx: ToolCtx): Promise<PurchaseResult> => 
   if (!pending) throw new PolicyRefusal("agent_no_checkout", "There's no checkout ready to pay for yet.")
 
   const live = (await ucpGet(`/ucp/checkout-sessions/${pending.sessionId}`, pending.secret)).data as UcpResource
-  assertEur(live)
   const total = totalMinor(live)
 
   if (live.status !== "ready_for_complete") {
@@ -205,14 +201,14 @@ export const confirmPurchase = async (ctx: ToolCtx): Promise<PurchaseResult> => 
   // Consent lives in the backend (payment_consent); only one recorded for this checkout counts.
   const found = session.buyerEmail ? (await getConsents(session.buyerEmail)).consent : null
   const consent = found?.checkout_ref === pending.sessionId ? found : null
-  if (!consent) return { status: "needs_buyer_payment", total: eur(total) }
+  if (!consent) return { status: "needs_buyer_payment", total: money(total, live.currency) }
 
   // Price moved since the buyer saw it → re-quote and ask again instead of charging.
   if (total !== pending.quotedTotalMinor) {
-    const quoted = eur(pending.quotedTotalMinor)
+    const quoted = money(pending.quotedTotalMinor, live.currency)
     pending.quotedTotalMinor = total
     await clearConsent(consent.id)
-    return { status: "price_changed", quoted, total: eur(total) }
+    return { status: "price_changed", quoted, total: money(total, live.currency) }
   }
 
   pending.attempts += 1
@@ -273,12 +269,12 @@ export const confirmPurchase = async (ctx: ToolCtx): Promise<PurchaseResult> => 
     orderId,
     displayId,
     stripePaymentId: done.order?.payment?.transaction,
-    total: eur(totalMinor(done)),
+    total: money(totalMinor(done), done.currency),
     lines: done.line_items.map((l) => ({
       variantId: l.item.id,
       title: l.item.title,
       quantity: l.quantity,
-      unitPrice: eur(l.item.price),
+      unitPrice: money(l.item.price, done.currency),
     })),
   }
 }
@@ -390,7 +386,7 @@ export const buildTools = (ctx: ToolCtx) => {
         variants: (p.variants ?? []).map((v) => ({
           variantId: v.id,
           title: v.title,
-          price: eur(v.price?.amount ?? 0),
+          price: money(v.price?.amount ?? 0),
           inStock: stock.get(v.id) ?? v.availability?.available === true,
         })),
       }
@@ -447,7 +443,6 @@ export const buildTools = (ctx: ToolCtx) => {
           cart = res.data
           if (res.secret) session.carts.set(cart.id, res.secret)
         }
-        assertEur(cart)
         return summary(cart)
       }),
     }),
@@ -511,7 +506,6 @@ export const buildTools = (ctx: ToolCtx) => {
         const withAddress = (
           await ucpPut(`/ucp/checkout-sessions/${res.data.id}`, { shipping_address: customer.address }, res.secret)
         ).data as UcpResource
-        assertEur(withAddress)
         session.pending.quotedTotalMinor = totalMinor(withAddress)
         return { ...summary(withAddress), readyToPay: withAddress.status === "ready_for_complete", buyer }
       }),
@@ -527,7 +521,6 @@ export const buildTools = (ctx: ToolCtx) => {
 
         const res = (await ucpPut(`/ucp/checkout-sessions/${pending.sessionId}`, { shipping_address: address }, pending.secret))
           .data as UcpResource
-        assertEur(res)
 
         pending.quotedTotalMinor = totalMinor(res)
         return { ...summary(res), readyToPay: res.status === "ready_for_complete" }
@@ -580,7 +573,7 @@ export const buildTools = (ctx: ToolCtx) => {
             status: o.status,
             fulfillment: o.fulfillment_status,
             placedAt: o.created_at,
-            total: eur(totalMinor(o)),
+            total: money(totalMinor(o), o.currency),
             lines: o.line_items.map((l) => ({ title: l.item.title, quantity: l.quantity })),
           }
         } catch (error) {
@@ -621,7 +614,11 @@ export const buildTools = (ctx: ToolCtx) => {
         return topic === "shipping"
           ? {
               page,
-              shippingRate: eur(current.shippingRate * 100),
+              shippingRate: convertToLocale({
+                amount: current.shippingRate,
+                currency_code: storyline.region.currencyCode,
+                locale: storyline.region.locale,
+              }),
               handlingDays: current.handlingDays,
               transitDays: current.transitDays,
             }

@@ -3,7 +3,7 @@
   "brand": {
     "storeName": "Mira",
     "agentName": "Mira",
-    "persona": "You are the shopping assistant for a Medusa store. All prices are EUR. Help customers discover products, build a cart and, when enabled, complete the purchase.",
+    "persona": "You are the shopping assistant for a Medusa store. Help customers discover products, build a cart and, when enabled, complete the purchase.",
     "colors": { "primary": "#111110", "accent": "#34507e" }
   },
   "region": {
