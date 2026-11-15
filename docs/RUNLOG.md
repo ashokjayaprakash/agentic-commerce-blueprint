@@ -75,3 +75,15 @@ Logs are in `.factory/logs/` (gitignored).
 - Storyline validation in `act preflight` is a TODO for B1.
 - `act test all` runs `test:integration:http` only (the modules suite finds no tests).
 - DB `act_template_1` was left in place.
+
+## A4 — Claude setup in the repo (2026-11-15)
+
+**Changed:** `CLAUDE.md` (testing rule pointed at `docs/TRD.md`/`TASKS.md`, working rules added), `AGENTS.md` (Medusa guidance kept; directory structure, act commands, storyline boundaries and placement rules, worktrees and slots added; blueprint-only references removed), `.claude/agents/implementer.md` and `tester.md` (rewritten for this repo), `.claude/agents/code-reviewer.md` and `design-reviewer.md` (copied from the user's agents, model opus, retargeted at `docs/TRD.md`/`TASKS.md`, external tooling references removed), `.claude/skills/boot-and-test/SKILL.md` (rewritten around `act`; PDA flow, V11/V12 browser flows, baselines, restart notes, log-grep tip kept), `docs/RUNLOG.md`.
+
+**Decision:** the user's `trd` and `ship-check` skills are not copied; not needed for this template.
+
+**Checks**
+- Forbidden-reference grep over `CLAUDE.md`, `AGENTS.md`, `.claude/`: no hits.
+- All four agent files have name, description, model, tools frontmatter; the skill has name, description.
+
+**Open:** the skill's section 4/5 PDA and browser flows are untested in the template (V11-V13 are Gate B). Skill mentions `act ledger` nowhere (A5).
