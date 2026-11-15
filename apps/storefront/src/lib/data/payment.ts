@@ -3,6 +3,7 @@
 import { sdk } from "@lib/config"
 import { getAuthHeaders, getCacheOptions } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
+import { storyline } from "@lib/storyline"
 
 export const listCartPaymentMethods = async (regionId: string) => {
   const headers = {
@@ -25,7 +26,10 @@ export const listCartPaymentMethods = async (regionId: string) => {
       }
     )
     .then(({ payment_providers }) =>
-      payment_providers.sort((a, b) => {
+      // A "manual" storyline offers only the system provider, so no Stripe card field is shown.
+      payment_providers
+        .filter((p) => storyline.payment !== "manual" || p.id.startsWith("pp_system_"))
+        .sort((a, b) => {
         return a.id > b.id ? 1 : -1
       })
     )

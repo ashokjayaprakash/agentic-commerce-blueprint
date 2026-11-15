@@ -43,6 +43,7 @@ import {
 type State = {
   cap?: { amount: number; currency: string } | null
   canPurchase: boolean
+  payment?: "stripe" | "manual"
   pending: { total: number; currency: string } | null
   hasConsent: boolean
   orders?: Array<{ orderId: string; total: number; currency: string }>
@@ -345,6 +346,7 @@ export function AssistantChat({ compact = false }: { compact?: boolean }) {
                 knownEmail={thread.email}
                 country={thread.address?.address_country}
                 postalCode={thread.address?.postal_code}
+                manual={state?.payment === "manual"}
                 onOutcome={onOutcome}
               />
             )}

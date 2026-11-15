@@ -8,6 +8,7 @@ import { getStorePolicies } from "@lib/data/store-policies"
 import { atLeast, autonomyRefusal, backendRefusal, PolicyRefusal } from "./policy"
 import { clearConsent, getConsents, markConsentUsed, recordConsent } from "./consent-client"
 import { AGENTIC_UCP_BASE_URL } from "./config"
+import { getPaymentAdapter } from "@lib/payment"
 import { UcpError, ucpGet, ucpPost, ucpPut } from "./ucp-client"
 import { rememberVariant, type Session } from "./wallet"
 
@@ -122,20 +123,13 @@ const cancelPending = async (ctx: ToolCtx) => {
 
 /** ---------- payment (sandbox adapter) ---------- */
 
-const isTestmode = () => (process.env.STRIPE_API_KEY ?? "").startsWith("sk_test_")
-
 /**
  * The buyer's one-time consent. Sandbox: the PaymentMethod made from the test card the
  * buyer typed into Stripe Elements. Live card capture needs Stripe Agentic Commerce Suite
  * enrollment (see apps/backend/docs/stripe-agentic-payments.md) and plugs in here.
  */
 export const grantConsent = async (session: Session, buyerEmail: string, paymentMethodId: string) => {
-  if (!isTestmode()) {
-    throw new PolicyRefusal(
-      "agent_live_payments_unavailable",
-      "Live card capture for agent purchases isn't enabled yet. Please check out in the store."
-    )
-  }
+  getPaymentAdapter().assertReady()
   const pending = session.pending
   if (!pending) throw new PolicyRefusal("agent_no_checkout", "There's no checkout ready to pay for yet.")
   session.buyerEmail = buyerEmail
@@ -146,28 +140,6 @@ export const grantConsent = async (session: Session, buyerEmail: string, payment
     currency: pending.currency,
     checkout_ref: pending.sessionId,
   })
-}
-
-/** A fresh SPT per purchase: the backend ledger rejects a reused token (409). */
-const mintToken = async (paymentMethodId: string, amountMinor: number, currency: string) => {
-  const res = await fetch("https://api.stripe.com/v1/test_helpers/shared_payment/granted_tokens", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.STRIPE_API_KEY}`,
-      "Stripe-Version": "2026-09-30.preview",
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      payment_method: paymentMethodId,
-      "usage_limits[currency]": currency.toLowerCase(),
-      "usage_limits[max_amount]": String(amountMinor),
-      "usage_limits[expires_at]": String(Math.floor(Date.now() / 1000) + 30 * 60),
-    }),
-  })
-  const data = await res.json()
-  if (!res.ok || !data.id) console.error("[assistant] token mint failed:", data.error?.message)
-  if (!res.ok || !data.id) throw new UcpError(502, "payment_token_failed", "Couldn't prepare the payment.")
-  return data.id as string
 }
 
 export type PurchaseResult =
@@ -216,30 +188,18 @@ export const confirmPurchase = async (ctx: ToolCtx): Promise<PurchaseResult> => 
   }
 
   pending.attempts += 1
-  const token = await mintToken(consent.payment_method_ref, total, live.currency)
+  const adapter = getPaymentAdapter()
+  const credential = await adapter.createCredential({
+    checkoutRef: pending.sessionId,
+    amountMinor: total,
+    currency: live.currency,
+    paymentMethodRef: consent.payment_method_ref,
+  })
+  await adapter.verify(credential, { totalMinor: total, currency: live.currency })
 
   let done: UcpResource
   try {
-    done = (
-      await ucpPost(
-        `/ucp/checkout-sessions/${pending.sessionId}/complete`,
-        {
-          payment: {
-            instruments: [
-              {
-                id: "instr_1",
-                handler_id: "stripe_payments",
-                type: "card",
-                selected: true,
-                // The backend plugin reads the SPT from `authorization` (see backend docs).
-                credential: { type: "stripe_payment_token", authorization: token },
-              },
-            ],
-          },
-        },
-        { secret: pending.secret, idempotencyKey: `purchase:${pending.sessionId}:${pending.attempts}` }
-      )
-    ).data
+    done = (await adapter.settle(credential, { sessionId: pending.sessionId, secret: pending.secret, attempt: pending.attempts })).data
   } catch (error) {
     if (error instanceof UcpError && error.code.includes("declined")) {
       if (pending.attempts >= 2) {
@@ -259,7 +219,7 @@ export const confirmPurchase = async (ctx: ToolCtx): Promise<PurchaseResult> => 
     throw new UcpError(502, "order_not_created", "The checkout finished without an order.")
   }
 
-  await markConsentUsed(consent.id, token, orderId) // the consent is single-use; the next purchase asks for the card again
+  await markConsentUsed(consent.id, credential.reference, orderId) // the consent is single-use; the next purchase asks for the card again
   session.orderSecrets.set(orderId, pending.secret)
   session.pending = undefined
   // The customer-facing order number: on the completed checkout's order, else read the order back.

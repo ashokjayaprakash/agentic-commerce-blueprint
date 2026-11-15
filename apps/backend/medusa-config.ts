@@ -15,8 +15,9 @@ process.env.NODE_ENV ||= "development"
 // through Stripe Shared Payment Tokens (see src/modules/stripe-agentic-payment)
 // and the com.stripe.payments handler is advertised to agents (see
 // src/modules/stripe-agentic-payment-handler). Without a key, local dev keeps
-// the system payment provider and no handler adapter is registered.
-const stripeConfigured = !!process.env.STRIPE_API_KEY
+// the system payment provider and no handler adapter is registered. A storyline
+// with `payment: "manual"` always takes the system-provider path, key or not.
+const stripeConfigured = !!process.env.STRIPE_API_KEY && storyline.payment !== "manual"
 
 module.exports = defineConfig({
   projectConfig: {

@@ -184,3 +184,13 @@ Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so 
   `grep -i mira` in src (excluding scripts/tests) has no hits.
 - Open: `act-seed` and `src/scripts/seed-mira-catalog.ts` keep the name (B5). Other docs/evals not scanned for the
   old test ids.
+
+## B4 — Payment adapter (2026-11-15)
+
+Flow today: (1) the buyer enters a card in Stripe Elements; `/api/assistant/payment-method` -> `grantConsent` records a `payment_consent` (pm_ id) via backend `/agent/consents`. (2) `purchase` -> `confirmPurchase` re-reads the checkout and checks the quoted total against the consent. (3) `mintToken` creates a one-purchase Stripe Shared Payment Token. (4) `/ucp/checkout-sessions/:id/complete` with that token; the backend plugin settles through `pp_stripe_stripe` (`medusa-config.ts`: stripe provider + handler only when `STRIPE_API_KEY`, else system provider). (5) `markConsentUsed` makes the consent single-use; human checkout uses Medusa's Stripe Elements and `/api/payment-return`.
+
+Changed: new `apps/storefront/src/lib/payment/{index,shared,stripe,manual}.ts`; `apps/storefront/src/lib/ai/tools.ts` (grantConsent/confirmPurchase call the adapter; mintToken moved to stripe.ts); `app/api/assistant/{payment-method,purchase-ready}/route.ts`; `modules/assistant/components/{cards,chat}.tsx` (ManualPayCard); `lib/data/payment.ts` (manual -> system provider only); `apps/backend/medusa-config.ts`; `docs/decisions.md`. `main` (B2) merged in cleanly; renamed `mira-` classes in my new card.
+
+Checks (slot 1): `act check` backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4); `act smoke` all pass after the merge and again with `payment: "manual"` (backend boots on the system provider, V10 passes, `purchase-ready` reports `payment: manual`); `act test` 21/21.
+
+Open: the eval case `purchase-and-order-status` fails before any payment code on this slot, with both stripe and manual (model never calls planCheckout: searchCatalog "Medusa sweatshirt" returns no products and the first run hit `AI_MissingToolResultsError`). So neither the stripe `ready_for_complete` run nor the manual order creation was verified end to end; the manual credential format accepted by the UCP complete route is untested. Manifest reverted to `stripe`.
