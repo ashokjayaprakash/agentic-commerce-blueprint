@@ -358,5 +358,5 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | C2 | `template-or-storyline` skill | 2 | done | 86f65b2 | template-or-storyline skill |
 | C3 | Placeholders | 3 | done | 86f65b2 | docs/extensions placeholders |
 | D1 | Kirana storyline | solo | done | 503aafa | kirana-inr storyline (BD) |
-| D2 | Kirana flows | solo | doing | | final kirana test (E1) |
-| E1 | README, v0.1 | solo | doing | a587bfa | README done; final test running |
+| D2 | Kirana flows | solo | done | 1a5baaf | INR order via manual adapter (order_01M7ED24…, ₹98.00); 3 fixes: region, slot UCP URLs, cart currency |
+| E1 | README, v0.1 | solo | done | a587bfa | README; final kirana test; fashion smoke regression pass; tag v0.1 |
