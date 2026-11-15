@@ -1,0 +1,13 @@
+{
+  "name": "@blueprint/buyer-agent",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Reference buyer agent: signs requests with Web Bot Auth and buys through UCP",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "start": "node src/index.mts"
+  }
+}

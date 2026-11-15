@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "medusa": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["apps/mcp/dist/index.js"]
+    }
+  }
+}
