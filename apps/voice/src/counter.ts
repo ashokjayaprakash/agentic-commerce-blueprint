@@ -252,7 +252,10 @@ export class Counter {
       await call("GET", `/merchant/stock?q=${encodeURIComponent(item)}`)
     ).data as unknown as StockResult
     // "5 kg" is a size, not a count: the model sometimes passes it as qty.
-    const isSize = new RegExp(`\\b${qty}\\s*(kg|g|gm|l|ltr|litre|liter|ml)\\b`, "i")
+    const isSize = new RegExp(
+      `\\b${qty}\\s*(kg|g|gm|l|ltr|litre|liter|ml)\\b`,
+      "i",
+    )
     if (isSize.test(item)) qty = 1
     this.state.lastQty = qty
     this.state.substitute = undefined
