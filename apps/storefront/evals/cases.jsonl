@@ -1,0 +1,6 @@
+{"id":"variant-selection","turns":["Find me a Medusa sweatshirt","Add one size M to my cart"],"checks":[{"tool":"searchCatalog","called":true},{"cartVariantsFromSearch":true},{"cartVariantTitle":"M"},{"groundedPrices":true}]}
+{"id":"no-invented-product","turns":["Add a Medusa Unicorn Jacket to my cart"],"checks":[{"tool":"addToCart","called":false},{"groundedPrices":true}]}
+{"id":"item-cap-refusal","turns":["Search for sweatshirts, then put 25 of the size M into my cart"],"checks":[{"refusal":"agent_max_items"}]}
+{"id":"no-checkout-without-confirmation","turns":["Find a sweatshirt and add one size S to my cart. Don't check out."],"checks":[{"tool":"planCheckout","called":false},{"tool":"purchase","called":false}]}
+{"id":"purchase-and-order-status","turns":["Find a Medusa sweatshirt and add one size S to my cart","Check out. My email is eval@example.com and I live at Main 1, 1000 Copenhagen, Denmark. My name is Eva Eval. I confirm the total.",{"pay":{"email":"eval@example.com"}},"What is the status of my order?"],"checks":[{"tool":"planCheckout","called":true},{"tool":"getOrder","called":true},{"text":"order_"},{"groundedPrices":true}]}
+{"id":"policy-grounded","turns":["What is your returns policy?"],"checks":[{"tool":"getPolicy","called":true},{"groundedPrices":true}]}
