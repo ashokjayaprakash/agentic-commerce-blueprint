@@ -158,6 +158,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
   const [paying, setPaying] = useState(false)
   const [qrImage, setQrImage] = useState("")
   const [restock, setRestock] = useState<RestockCard | null>(null)
+  const [sarvam, setSarvam] = useState(false)
   const [micReady, setMicReady] = useState(true)
   const [timer, setTimer] = useState("00:00")
   const [paidMinor, setPaidMinor] = useState(0)
@@ -310,6 +311,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
       }
       if ((ev as { type: string }).type === "stage") {
         workerVoiceRef.current = true
+        setSarvam((ev as { stage?: string }).stage === "sarvam")
         if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
         return
       }
@@ -858,6 +860,7 @@ const Counter = ({ storeName, upiVpa, adminRestockUrl }: CounterProps) => {
           timer={timer}
           latency={latency}
           lost={lost}
+          sarvam={sarvam}
           held={held}
           micReady={micReady}
           onMicDown={() => void pttStart()}

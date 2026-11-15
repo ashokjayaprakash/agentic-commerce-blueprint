@@ -50,6 +50,7 @@ type Props = {
   timer: string
   latency: string
   lost: number
+  sarvam: boolean
   held: boolean
   micReady: boolean
   onMicDown: () => void
@@ -83,6 +84,7 @@ export const ChatPanel = ({
   timer,
   latency,
   lost,
+  sarvam,
   held,
   micReady,
   onMicDown,
@@ -146,13 +148,13 @@ export const ChatPanel = ({
       <div className="infos" aria-label="Agent details">
         <div className="info">
           <span>Speech in</span>
-          <b>Gemma</b>
-          <small>Ollama · local</small>
+          <b>{sarvam ? "Saaras" : "Gemma"}</b>
+          <small>{sarvam ? "Sarvam · ta-IN" : "Ollama · local"}</small>
         </div>
         <div className="info">
           <span>Voice out</span>
-          <b>Browser</b>
-          <small>en-IN</small>
+          <b>{sarvam ? "Bulbul" : "Browser"}</b>
+          <small>{sarvam ? "Sarvam · kavitha" : "en-IN"}</small>
         </div>
         <div className="info">
           <span>Latency</span>

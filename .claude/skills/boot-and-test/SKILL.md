@@ -32,6 +32,11 @@ Edits to `apps/backend/src/api/middlewares.ts`, `src/lib/agent-gateway.ts` or `s
 **full** backend restart (`act run stop`, `act run backend`); HMR doesn't re-register middleware matchers. Edits to
 `apps/storefront/next.config.js` or `src/middleware.ts` need a storefront restart.
 
+**Voice (LiveKit) check:** the local `livekit-server --dev` has no dashboard. After `act run voice`, see live rooms
+and participants with the `lk` CLI (dev keys, port 7880+slot):
+`lk room list --url http://localhost:<7880+N> --api-key devkey --api-secret secret` (then
+`lk room participants list <room>` with the same flags). Worker logs: `.factory/logs/voice.log`.
+
 ## 3. Known baselines (imported at blueprint af3a362, re-measured in A1/A2)
 
 - Unit 21/21. `stripe-agentic-ucp.e2e` 1/3 (total 100000 vs expected 2000, then 422 on complete); it needs
