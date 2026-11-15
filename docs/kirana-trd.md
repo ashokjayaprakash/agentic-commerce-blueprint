@@ -606,3 +606,29 @@ All prices, stock, floors, terms, schemes, delivery days, persona and timeouts l
 | G-V4 Approve | merchant console Approve → `order` sent → each distributor confirms → POs `placed`, shown on both consoles |
 | G-V5 Limit from Admin | lower the spending limit in Medusa Admin → the next run's limit bar and mandate check use it |
 | G-V6 Repeat | G-V2 to G-V4 three times with a reset between runs |
+
+## 17. Phase G follow-ups: distributor chat, PO approval, merchant chat (2026-11-15)
+
+User direction after reviewing Phase G:
+
+- **Quotes and availability are automatic** for every distributor (no approval step on quotes).
+- **Purchase-order approval** is per distributor, from data: `poNeedsApproval` in `fixtures/distributors/<id>.json`
+  (Sri Balaji `true`, Chennai Wholesale `false`). With `true`, the `order` task sits in `input-required` until the
+  person taps Approve or Reject (with a reason) in their chat. **No timeout**; reset clears it. With `false`, the agent
+  confirms. PO statuses: `proposed` → `awaiting_distributor` → `placed` | `rejected`.
+- **On reject:** the merchant agent tells the owner in the merchant chat ("Sri Balaji rejected: <reason>") and proposes
+  the same lines from the next-best offer of another approved distributor (within the mandate). The owner approves
+  again on the card before anything is sent. Run view adds `purchase_orders[].reject_reason` and
+  `alternatives:[{for_po_id,distributor_id,distributor_name,lines,total}]`; `POST /merchant/restock/:runId/approve`
+  also places pending alternatives.
+- **Distributor console = chat** (same look as the merchant console), **current run only** (the merchant's latest
+  `contextId`; older runs hidden). The person can (a) talk to **their own agent** (language model with tools: change
+  a price or delivery date, answer availability; any change goes to the merchant over A2A) or (b) **message Murugan
+  Stores directly** ("send to Murugan Stores"): an A2A message in the same `contextId`.
+- **Merchant agent receives follow-ups over A2A**: the backend hosts the merchant's own agent card and A2A endpoint
+  (same `x-agent-key`); inbound messages land in the run's `thread`, and the merchant agent replies with its language
+  model. `lib/restock/a2a.ts` exports `sendFollowUp(c, runId, distributorId, text)` for the merchant chat to use.
+- **Merchant console: chat only.** No speech-to-text or text-to-speech. `POST /merchant/chat` runs the merchant
+  language model (Sarvam, OpenAI-compatible) with tools over the existing routes: stock, forecast, missed asks,
+  start restock, run status and decision reasons, message a distributor (`sendFollowUp`), propose/approve stays on the
+  card. The panel shows only the current run.

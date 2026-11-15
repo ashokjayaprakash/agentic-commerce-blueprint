@@ -458,6 +458,25 @@ the admin Restock page (`@medusajs/ui` inputs; approved distributors as checkbox
 Merge both lanes; G-V1 to G-V6 (TRD 16.5) in the browser; `boot-and-test` and `storylines/kirana-inr/smoke.md` updated
 for the new flow. Counter "Play demo" stays, labelled as the presenter's player.
 
+### G8 — Distributor chat, PO approval, reject → next best · 0.5 d · lane 1
+
+TRD 17. Supplier agent: quotes always automatic; `order` waits for Approve/Reject when `poNeedsApproval` (data), no
+timeout; Chennai confirms. Distributor console as chat, current run only; chat with own agent (tools: change
+price/delivery, availability) or send to Murugan Stores over A2A. Backend: merchant agent card + A2A endpoint for
+inbound follow-ups into `thread` with a model reply; export `sendFollowUp`; PO statuses `awaiting_distributor` /
+`rejected`, `reject_reason`, `alternatives`, approve places alternatives.
+**Check:** run → quotes arrive with no approval → approve run → Sri Balaji PO waits → Reject with a reason → merchant
+run shows the alternative from Chennai → approve → placed. A typed follow-up from Sri Balaji's chat reaches the
+merchant thread and gets a reply.
+
+### G9 — Merchant chat with tools, no voice · 0.5 d · lane 2
+
+TRD 17. Remove STT/TTS (voice switch, speech) from the merchant console. `POST /merchant/chat` (model + tools) and
+the console chat wired to it; current run only; follow-ups, PO waiting/rejected and alternatives shown in chat, with
+the approval card for alternatives.
+**Check:** "what is running low?", "run a restock check", "why Sri Balaji for atta?", "ask Chennai if sugar can come
+Friday" each get a real answer; approve an alternative from the card.
+
 **Gate G.** `code-reviewer` on Phase F + G (absorbs Gate F), light: blockers only.
 
 ---
@@ -538,4 +557,6 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | G5 | Merchant console | 2 | done | 29c6641 | `/merchant` page, `GET /merchant/summary`, `/api/merchant` |
 | G6 | Spending limit in Medusa Admin | 2 | done | ff74f32 | `GET/POST /admin/restock/settings`, Settings section |
 | G7 | Demo run | solo | done | (this commit) | one API run on slot 0: A2A quotes, Sri Balaji approval, bargaining, 2 POs ₹12,634; browser pass by user |
+| G8 | Distributor chat, PO approval, reject → next best | 1 | todo | | |
+| G9 | Merchant chat with tools, no voice | 2 | todo | | |
 | Gate G | Phase F + G review (light) | solo | todo | | |
