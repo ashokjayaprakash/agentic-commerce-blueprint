@@ -369,6 +369,14 @@ sugar saving ₹360; approve → two POs `placed`; the admin page shows the same
 ### F7 — Demo run, fallbacks · 0.25 d · solo
 
 Reset button on the counter page, Play demo script, fallback toggles (typed input, voice off, A auto-reply).
+Carried over from F3–F6: (a) `act seed` must work on a slot whose kirana DB is stale (F3, F4 and F6 each had to drop it
+by hand); (b) wire the voice `approve_restock` tool to `POST /merchant/restock/:runId/approve` and have the agent speak
+`summary_speech` when a run reaches `awaiting_approval`; (c) replace the restock summary template in
+`lib/restock/decide.ts` with the PRD line: "Aashirvaad atta 10 packs from Sri Balaji tomorrow, ₹2,550 on credit, with
+one free. Gold Winner 30 pouches and sugar 2 bags from Chennai Wholesale, ₹10,260; sugar comes on the 6-day truck and
+saves ₹360. Total ₹12,810, within your weekly limit. I skipped the tea offer; you have 20 days of stock. Order
+pannattuma?"; (d) open the admin Restock page in the browser once; (e) the counter card's Run restock check calls the
+F6 route.
 **Check:** K-V1 to K-V8 (TRD 14) by voice and by typing, three runs in a row with a reset between them.
 
 **Gate F.** `code-reviewer` on the Phase F diff against `docs/kirana-trd.md`: no bill module or bill tools, UCP reused,
@@ -447,7 +455,7 @@ Numbers come from `docs/LEDGER.md` after A5. Status: `todo` · `doing` · `revie
 | F3 | Merchant routes: stock, lost sales, forecast | BE | done | 0cc521a | resolution adds `none`; ₹445 sale needed a raised spend cap (fixed in F6) |
 | F4 | Voice worker (LiveKit, stage 1 Gemma) | voice | done | 58d2e9f | WAV transcript 'Aashavadatta' still resolves to Aashirvaad |
 | F5 | Soundbox counter page | voice | doing | | branched from F4 |
-| F6 | Restock engine, distributors, admin page | BE | doing | | + kirana spend caps as storyline data |
+| F6 | Restock engine, distributors, admin page | BE | done | e0834b4 | PRD totals match (₹2,550 + ₹10,260 = ₹12,810, saving ₹360); kirana caps.json |
 | F7 | Demo run, fallbacks | solo | todo | | |
 | Gate F | Phase F review | solo | todo | | |
 | F8 | Stage 2: Sarvam | solo | todo | | needs H4 |
