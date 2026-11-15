@@ -223,3 +223,30 @@ Open: the eval case `purchase-and-order-status` fails before any payment code on
 - `storylines/kirana-inr/`: manifest, 27 products / 55 variants, one shopper, smoke.md. Policy caps unchanged (env-driven, not per storyline).
 - Checks (slot 2, DB `act_template_2_kirana_inr`): seed twice OK; `act smoke` V3-V9 pass incl. V6 "atta"; V10 fails (buyer agent searches "shirt" and uses Stripe; not fixed); `act check` at baseline; storefront shows ₹ prices, brand "Sharma Kirana".
 - Not run: fashion-eur smoke on the default storyline.
+
+## E1 — Final test (kirana)
+
+2026-11-15. Worktree BD (main 503aafa, slot 2, DB act_template_2_kirana_inr).
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| setup / seed / run all | pass | packages/core built; seed no-op; backend 9002, storefront 8002 up |
+| smoke (kirana) | pass except V10 | V3-V9 pass (17 incl. sub-checks minus V10); V10 fails as expected (buyer agent hardcoded to "shirt" + Stripe) |
+| Kirana UI | pass | home and /in/products/moong-dal show "Sharma Kirana" and ₹ prices (₹14.00, ₹120.00, ₹135.00) |
+| Agent persona | pass, with a note | Hinglish reply with catalog ₹ prices ("Chakki Fresh Atta: 1 kg ₹58.00, 5 kg ₹265.00 ..."); it did not name itself "Munna" in that reply. Needs AGENTIC_UCP_BASE_URL=http://localhost:9002 (and UCP_AGENT_HEADER) exported: the storefront assistant defaults to backend port 9000, so on slot 2 the search hit the slot-0 backend and found nothing |
+| Agent purchase (manual) | FAIL | search ok; addToCart fails: "Variants with IDs ... do not have a price"; no order created. Not retried with gemma4:26b (failure is in the backend, not the model) |
+| act test | pass | unit 21/21 |
+| act check | pass | backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4) |
+| Fashion regression (main, slot 0) | pass | act run all, act smoke: 17 checks, no failures |
+| act run stop | done | both slots stopped |
+
+Findings:
+- Purchase blocker: the plugin's cart create (`@financedistrict/medusa-plugin-agentic-commerce` workflows/create-checkout-session.js) uses the first region in the DB, and `act seed` for kirana-inr leaves the migration's "Europe" (eur) region ahead of the new "India" (inr) region (`reg_...` Europe + India both present). Cart is priced in EUR, kirana variants have only INR prices, so it errors. Passing `context.currency: "inr"` gives "Currency code inr does not match the region's currency code eur"; passing `context.region` with the India id still failed the same way. Likely fix: `apps/backend/src/scripts/seed-storyline.ts` should remove the Europe region (or make the storyline region the first one); `apps/storefront/src/lib/ai/tools.ts` addToCart (`/ucp/carts` call, line ~399) sends only `address_country`.
+- Slot wiring: `scripts/act run storefront` does not set `AGENTIC_UCP_BASE_URL` / `UCP_AGENT_HEADER` for non-zero slots (`scripts/act-run`, `scripts/_lib.sh`), so the assistant talks to port 9000.
+- Manual adapter payment and order creation remain unverified end to end.
+
+Services (stopped): 
+backend → http://localhost:9002 · storyline=kirana-inr · slot=2 · branch=task/BD-kirana
+storefront → http://localhost:8002 · storyline=kirana-inr · slot=2 · branch=task/BD-kirana
+backend → http://localhost:9000 · storyline=fashion-eur · slot=0 · branch=main
+storefront → http://localhost:8000 · storyline=fashion-eur · slot=0 · branch=main
