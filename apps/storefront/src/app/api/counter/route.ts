@@ -111,7 +111,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ cancelled: true })
       }
       case "restock":
-        return NextResponse.json((await ucpPost("/merchant/restock", {})).data)
+        return NextResponse.json((await ucpPost("/merchant/restock", { autoReplyA: true })).data)
+      case "reset": // Reset data (the page button lands with F7)
+        return NextResponse.json((await ucpPost("/merchant/demo/reset", {})).data)
       default:
         return NextResponse.json({ error: "unknown action" }, { status: 400 })
     }
