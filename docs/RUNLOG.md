@@ -380,3 +380,29 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   `mandate.periodDays`), `storylines/kirana-inr/storyline.json`, new `apps/backend/src/lib/restock/settings.ts`.
 - Checks: backend `tsc` clean apart from the known baseline errors.
 - Open: callers still read `storyline.restock` directly; G3 (lane 1) moves them to `getRestockSettings`.
+
+## G5 — Merchant console (2026-11-15)
+
+- Changed: new `apps/backend/src/api/merchant/summary/route.ts`; new storefront `app/[countryCode]/(pos)/merchant/`
+  (`page.tsx`, `merchant-client.tsx`, `merchant.css` ported from `merchant-agent.html`, scoped under `.mc`) and
+  `app/api/merchant/route.ts` (server route with the agent and POS keys, like `/api/counter`); `TASKS.md` row.
+- Checks (slot 1, STORYLINE=kirana-inr): `GET /merchant/summary` returns sales/bills/missed asks/low items/approvals/
+  period spend/limit from `getRestockSettings`; through the storefront route: `POST restock` -> run reached
+  `awaiting_approval` (12 quotes, total 12810, limit 15000) -> approve -> 2 POs `placed`, summary `period_spend` 12810;
+  audit `since=` works; `/in/merchant` renders 200. `act check` at baseline, `act test` 29 passed. `act smoke`: V3/V4/V7-V9
+  pass; V5, V6, V10 fail (store products/search/buyer order; not touched here, kirana storyline has no store products
+  for that key).
+- Not done in a browser (no browser tools in this lane): the page was checked by tsc/lint and by the routes it calls.
+- Decisions: panel uses `thread`/`distributors` when the run view has them, else groups `quotes`; summary counts
+  "sales today" from POS-channel orders since local midnight; live events: `lost_sale.logged` and
+  `POST .../checkout-sessions/:id/complete` audit rows.
+
+## G6 — Spending limit in Medusa Admin (2026-11-15)
+
+- Changed: new `apps/backend/src/api/admin/restock/settings/route.ts` (GET returns settings plus the known
+  distributors from `loadDistributors()`, falling back to the approved list; POST validates and saves via
+  `saveRestockSettings`); `apps/backend/src/admin/routes/restock/page.tsx` (Settings section); `TASKS.md` row.
+- Checks: admin login, `POST /admin/restock/settings {"mandate":{"weeklyLimit":9000}}` -> `GET /merchant/summary`
+  `spending_limit` 9000; set back to 15000. Admin tsc clean, `act check` at baseline.
+- Open: the Settings form was not clicked in a browser. Admin routes need no middleware edit (Medusa authenticates
+  `/admin/*`).
