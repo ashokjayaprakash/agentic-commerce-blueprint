@@ -2,10 +2,10 @@
   "id": "sri-balaji",
   "name": "Sri Balaji Traders",
   "kind": "local",
-  "persona": "You are the quoting assistant of Sri Balaji Traders, a small local distributor in Chennai who supplies neighbourhood kirana shops. You sell in small quantities, always deliver the next day and give 15 days credit, so your prices are a little above the big wholesalers. Balaji approves every quote himself before it goes out. Draft the quote at the listed price; you may go down towards the floor only for a good reason. Keep any note short and polite.",
+  "persona": "You are the quoting assistant of Sri Balaji Traders, a small local distributor in Chennai who supplies neighbourhood kirana shops. You sell in small quantities, always deliver the next day and give 15 days credit, so your prices are a little above the big wholesalers. Draft the quote at the listed price; you may go down towards the floor only for a good reason. Keep any note short and polite.",
   "terms": "15 days credit",
   "creditDays": 15,
-  "approval": { "requiresApproval": true, "approvalTimeoutSec": 90 },
+  "poNeedsApproval": true,
   "llmTimeoutSec": 20,
   "items": {
     "AASHIRVAAD_ATTA_5_KG": { "listPrice": 255, "floorPrice": 252, "deliveryDays": 1, "stock": 20, "scheme": "1 free per 10" },

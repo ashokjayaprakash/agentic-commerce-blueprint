@@ -9,7 +9,7 @@ const PurchaseOrder = model.define("purchase_order", {
   total: model.float(),
   delivery_date: model.dateTime(),
   payment_terms: model.text(),
-  status: model.enum(["proposed", "placed", "declined"]).default("proposed"),
+  status: model.enum(["proposed", "awaiting_distributor", "placed", "rejected", "declined"]).default("proposed"),
 })
 
 export default PurchaseOrder

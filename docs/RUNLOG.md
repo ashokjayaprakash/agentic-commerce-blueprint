@@ -476,3 +476,25 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   item; oil ₹169 ×30 and sugar ₹2,522 ×2 from Chennai; tea upsell declined; total ₹12,634 ≤ ₹15,000) → approve → two
   POs placed, both distributor consoles list the orders. All review URLs 200. Reset afterwards.
 - Open: browser click-through by the user; `smoke.md`/`boot-and-test` not yet updated for the new flow; Gate G.
+
+## G8 — Distributor chat, PO approval, reject → next best (2026-11-15)
+
+- Changed: `apps/supplier-agent/src/{agent,data,main}.ts`, new `merchant.ts` (A2A client to the merchant); backend
+  `lib/restock/{engine,a2a,fixtures}.ts`, new `run-log.ts` (RunLog moved out of engine so a2a.ts can use it) and
+  `merchant-a2a.ts`, new routes `api/a2a/merchant/{card,jsonrpc}`; PO status enum + migration
+  `Migration20261115120000` (adds `awaiting_distributor`, `rejected`); both distributor fixtures (`approval` replaced by
+  `poNeedsApproval`); storefront `api/distributor/[id]/route.ts` and `(pos)/distributor/[id]/{page,console}.tsx`
+  (chat, imports merchant.css); `.env.template` note. Not touched: `(pos)/merchant/`, `api/merchant/`, no `/merchant/chat`.
+- Flow checked on slot 1 (kirana-inr) through the storefront proxies: reset → run → both quotes automatic → approve →
+  Chennai PO placed, Sri Balaji PO `awaiting_distributor` (no timeout) → Reject without reason refused, with reason →
+  PO `rejected` + `reject_reason`, `alternatives` = Chennai atta ₹2,500 → approve → Chennai PO placed. Sri Balaji chat:
+  price change to own agent ("SUGAR to 2680") reaches the merchant over A2A and the merchant model replies; "send to
+  Murugan Stores" gets a reply; both land in the run thread. `sendFollowUp` run through `medusa exec` (temp script,
+  removed): both distributors replied and the lines are in the thread. Distributor page 200.
+- Checks: `act test` 27 pass; `act check` at baseline (backend tsc 4, storefront lint 16).
+- Decisions: tools are a JSON action the model returns, run by code (floor clamp; model failure → data answer, logged);
+  a lowered price on a still-proposed PO updates it, a higher price only goes to the thread; a distributor's immediate
+  refusal (out of stock) is treated like a reject (alternatives proposed); rejected PO reasons and alternatives are
+  stored in the run's `decisions` JSON (no new columns); order watcher is in-process (lost on backend restart).
+- Open: merchant console (G9 lane) does not yet show the reject reason, alternatives card or `awaiting_distributor`;
+  the distributor chat was not clicked in a browser; the merchant model can word replies as commitments.

@@ -323,7 +323,9 @@
           "comment": null,
           "enumItems": [
             "proposed",
+            "awaiting_distributor",
             "placed",
+            "rejected",
             "declined"
           ],
           "mappedType": "enum"

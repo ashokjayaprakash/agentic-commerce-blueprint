@@ -23,7 +23,7 @@ export type Distributor = {
   persona: string
   terms: string
   creditDays: number
-  approval: { requiresApproval: boolean; approvalTimeoutSec: number }
+  poNeedsApproval: boolean
   llmTimeoutSec: number
   items: Record<string, DistributorItem>
   upsell?: { sku: string; qty: number; listPrice: number; discountPct: number }

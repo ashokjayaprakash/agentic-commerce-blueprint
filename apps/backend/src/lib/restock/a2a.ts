@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import type { Task } from "@a2a-js/sdk" with { "resolution-mode": "import" }
 import type { Client, ClientFactory } from "@a2a-js/sdk/client" with { "resolution-mode": "import" }
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { RunLog } from "./run-log"
 
 /**
  * A2A client side of the restock engine (TRD 16.3): discover the distributor agents and talk to them.
@@ -95,18 +97,23 @@ export async function send(agent: Agent, contextId: string, body: { skill: strin
   return res
 }
 
-/** Poll an `input-required` task until it completes (the person approved, or the agent timed out and sent its own). */
-export async function waitForTask(agent: Agent, task: Task, timeoutSec: number): Promise<Task> {
-  const until = Date.now() + timeoutSec * 1000
-  let cur = task
-  for (;;) {
-    const kind = await taskKind(cur)
-    if (kind === "completed") return cur
-    if (kind === "other") throw new Error(`${agent.id} task ended: ${resultText(cur) ?? "not completed"}`)
-    if (Date.now() > until) throw new Error(`${agent.id} did not finish the task in ${timeoutSec} s`)
-    await new Promise((r) => setTimeout(r, 1000))
-    cur = await agent.client.getTask({ tenant: "", id: task.id, historyLength: 0 })
+/**
+ * A follow-up from the merchant to one distributor's agent, in the run's context (the run id). Both lines go into the
+ * run's thread; returns the distributor's reply text (undefined when the agent did not answer).
+ */
+export async function sendFollowUp(c: MedusaContainer, runId: string, distributorId: string, text: string): Promise<string | void> {
+  const log = await RunLog.load(c, runId)
+  log.say(distributorId, "merchant", text)
+  let reply: string | undefined
+  try {
+    const agent = await connect(distributorId)
+    reply = resultText(await send(agent, runId, { skill: "message" }, text, 60))
+  } catch (err) {
+    console.warn(`[restock] follow-up to ${distributorId} failed: ${err instanceof Error ? err.message : String(err)}`)
   }
+  log.say(distributorId, "distributor", reply ?? "No answer from the distributor's agent.")
+  await log.idle()
+  return reply
 }
 
 /** Reset every distributor agent's console state (demo reset). Failures are logged, not thrown. */
