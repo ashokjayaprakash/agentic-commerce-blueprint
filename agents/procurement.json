@@ -5,6 +5,6 @@
   "role": "merchant",
   "channels": ["mcp"],
   "principal": "first-party-key",
-  "status": "placeholder",
+  "status": "active",
   "extension": "docs/extensions/procurement-agent.md"
 }
