@@ -4,7 +4,7 @@ import { daysLeft, loadShop, priceTrend } from "./kirana/catalog"
 import { resolveItem } from "./kirana/resolve"
 import * as a2a from "./restock/a2a"
 import { startRun, runView } from "./restock/engine"
-import { fixture } from "./restock/fixtures"
+import { fixture, loadDistributors } from "./restock/fixtures"
 import { merchantFixture } from "./restock/merchant-llm"
 import { getRestockSettings } from "./restock/settings"
 
@@ -29,7 +29,7 @@ const TOOLS = [
   fn("run_status", "Status, decisions with reasons, purchase orders and follow-up thread of a restock run (default: the current run).", { run_id: { type: "string" } }),
   fn(
     "message_distributor",
-    "Send a message to a distributor in the current run.",
+    `Send a message to a distributor in the current run and get its reply. distributor_id is one of: ${loadDistributors().map((d) => d.id).join(", ")}.`,
     { distributor_id: { type: "string" }, text: { type: "string" } },
     ["distributor_id", "text"]
   ),
@@ -102,8 +102,12 @@ async function runTool(x: Ctx, name: string, args: Record<string, string>): Prom
       if (typeof send !== "function") return { error: fixture<ChatFixture>("merchant-agent.json").chat.messageUnavailable }
       const id = x.runId || (await latestRunId(c))
       if (!id) return { error: "No restock run yet." }
-      await send(c, id, args.distributor_id ?? "", args.text ?? "")
-      return { sent: true }
+      // The model may pass the name ("Chennai Wholesale") instead of the id; match either.
+      const want = (args.distributor_id ?? "").toLowerCase()
+      const d = loadDistributors().find((x) => x.id === want || x.name.toLowerCase().startsWith(want) || want.startsWith(x.id.split("-")[0]))
+      if (!d) return { error: `Unknown distributor "${args.distributor_id}". Known: ${loadDistributors().map((x) => x.id).join(", ")}` }
+      const reply = await send(c, id, d.id, args.text ?? "")
+      return { sent: true, distributor: d.name, reply: reply ?? "no answer yet" }
     }
     default:
       return { error: `unknown tool ${name}` }

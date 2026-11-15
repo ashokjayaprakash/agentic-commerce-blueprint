@@ -57,8 +57,9 @@ async function receive(c: MedusaContainer, runId: string, distributorId: string,
     } else if (po && line) note = " The price went up, so the owner has to review it before anything changes."
   }
   const recent = log.thread.filter((l) => l.distributor_id === distributorId).slice(-6)
+  const orders = (await k.listPurchaseOrders({ run_id: runId, distributor_id: distributorId })).map((p) => `${p.status} ₹${Number(p.total)}`)
   const asked = await askJson<{ reply?: string }>(
-    `Your distributor writes: "${text}".${note ? ` (${note.trim()})` : ""} Recent thread: ${JSON.stringify(recent.map((l) => `${l.from}: ${l.text}`))}.\nReply in one or two short sentences as the buyer; you cannot approve spending, the owner does. Reply {"reply": "..."}.`,
+    `Your distributor writes: "${text}".${note ? ` (${note.trim()})` : ""} Facts: your orders with this distributor in this run: ${orders.join(", ") || "none"}. Recent thread: ${JSON.stringify(recent.map((l) => `${l.from}: ${l.text}`))}.\nReply to this distributor in one or two short, polite sentences as the buyer. Acknowledge what they said and say you will tell the owner when a decision is needed. Do not give them instructions about other distributors, do not promise orders or prices, and do not invent facts. You cannot approve spending; the owner does. Reply {"reply": "..."}.`,
     "follow-up reply"
   )
   const reply = `${asked?.reply ?? "Noted, thanks. I will pass it to the owner."}${note}`
