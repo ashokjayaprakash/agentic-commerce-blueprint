@@ -2,7 +2,7 @@
 
 ## Overview
 
-Agentic Commerce Blueprint (built on the Medusa DTC starter) — a Turborepo workspace monorepo containing a Medusa backend (`@medusajs/medusa` 2.x, Node 22.22+, PostgreSQL 15+) and an optional Next.js storefront.
+Agentic Commerce Template (built on the Medusa DTC starter) — a Turborepo workspace monorepo containing a Medusa backend (`@medusajs/medusa` 2.x, Node 22.22+, PostgreSQL 15+) and an optional Next.js storefront.
 
 ## Before You Start
 
@@ -50,11 +50,21 @@ Agentic Commerce Blueprint (built on the Medusa DTC starter) — a Turborepo wor
 │   │       ├── search/           # Product search index definition
 │   │       ├── subscribers/      # Event subscribers
 │   │       └── workflows/        # Workflows and workflow steps
-│   └── storefront/               # OPTIONAL Next.js storefront (@blueprint/storefront)
-│       └── src/
-│           ├── app/              # Next.js App Router routes
-│           ├── lib/data/         # Server-side Medusa API calls (js-sdk)
-│           └── modules/          # Feature UI: cart, checkout, products, account, order...
+│   ├── storefront/               # OPTIONAL Next.js storefront (@blueprint/storefront)
+│   │   └── src/
+│   │       ├── app/              # Next.js App Router routes
+│   │       ├── lib/data/         # Server-side Medusa API calls (js-sdk)
+│   │       └── modules/          # Feature UI: cart, checkout, products, account, order...
+│   ├── buyer-agent/              # Reference buyer agent (signed Web Bot Auth purchase)
+│   └── mcp/                      # MCP server (stdio, no listening port)
+├── packages/core/                # PLANNED (B1): @act/core, the template's public entry point
+├── storylines/<name>/            # PLANNED (B1): one package per storyline (brand, region, fixtures, smoke)
+├── agents/                       # PLANNED (B6): agent registry, one <id>.json per agent
+├── scripts/                      # `act` commands: scripts/act + act-<command> + _lib.sh
+├── docs/                         # TRD.md, RUNLOG.md, LEDGER.md (generated), decisions.md, extensions/<name>.md
+├── TASKS.md                      # Task plan, conventions, verification checklist (V1-V20)
+├── .claude/                      # Agents, skills, shared settings, hooks
+├── .githooks/                    # Git hooks (core.hooksPath)
 ├── eslint.config.ts              # Root ESLint: @medusajs/eslint-plugin recommended
 └── turbo.json                    # Task graph: build, dev, start, lint, test, seed
 ```
@@ -62,6 +72,59 @@ Agentic Commerce Blueprint (built on the Medusa DTC starter) — a Turborepo wor
 **`apps/storefront` is optional and may not exist.** It is skipped when the user chooses not to install it. Before running any storefront command, referencing storefront files, or assuming a full-stack change is possible, check that `apps/storefront/` exists. If it doesn't, the project is backend-only — do not scaffold it or suggest it was deleted by mistake.
 
 Each app can have its own nested `AGENTS.md`; agents read the nearest one in the directory tree, so put app-specific context there rather than expanding this file.
+
+## act commands
+
+Run from the repo root (or any worktree): `scripts/act <command>`. Use these instead of hand-typed pnpm/curl sequences.
+
+| Command | Does |
+| --- | --- |
+| `check` | lint and tsc for both apps against the baselines (exit 0 at or under baseline) |
+| `preflight` | check Postgres, model, env names and ports for this slot (exit 1 on failure) |
+| `run` | start backend/storefront/mcp/all on this slot's ports; `run stop` stops them |
+| `seed` | create this slot's DB if missing and run the empty-DB setup order (safe to rerun) |
+| `setup` | enable git hooks (if present), make scripts executable, pnpm install |
+| `slots` | list slot claims; `--prune` frees claims whose worktree is gone |
+| `smoke` | V3-V10 pass/fail lines against this slot's running services (exit 1 if any fail) |
+| `statusline` | print model, ctx, branch, slot, storyline, ports and cost from Claude Code JSON on stdin |
+| `test` | backend unit tests; `test all` adds the HTTP integration suite |
+
+Empty-DB seed order (what `act seed` runs, from `apps/backend`): `medusa db:migrate`, `better-auth-migrate.ts`,
+`seed-agent-clients.ts`, `seed-policy-caps.ts`, then boot the backend once so Medusa seeds and activates the search
+index (catalog seeds before this fail with `Search index "product" has no active version yet`), then
+`seed-demo-products.ts`, `seed-mira-catalog.ts`, `seed-demo-customer.ts`, `seed-return-orders.ts` (each run adds two
+returnable orders).
+
+The storefront's `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` is **per database**. A new database (new slot) needs its own key;
+`act seed` writes it into the slot's storefront env override. A wrong key shows as `A valid publishable key is required`.
+
+## Storyline boundaries
+
+A **storyline** is a workspace package under `storylines/<name>` (brand, persona, region/currency/locale, payment
+choice, fixtures, smoke steps). `STORYLINE=<name>` picks the active one. Details: `docs/TRD.md` sections 3 and 4.
+
+- Storylines import only from the template's public entry point `@act/core` (ESLint `no-restricted-imports`).
+- Core never imports a storyline; it loads the active one by name.
+- No hardcoded currency, symbol or brand name in core: they come from the storyline region and brand.
+
+### Placement rules (`docs/TRD.md` 3.1)
+
+1. Needed by a second storyline, or touches trust, protocols, the payment interface or the agent runtime: **template**.
+2. Data, copy, persona, tool configuration or a provider choice: **storyline**.
+3. A new capability: the template gets an extension point (interface + placeholder); the implementation lives in the
+   storyline until a second storyline needs it, then moves to the template.
+4. Every placement decision gets one line in `docs/decisions.md`.
+
+## Worktrees and slots
+
+- One worktree per parallel task: `.worktrees/<ID>` on branch `task/<ID>-<slug>` (gitignored). Solo tasks run in the
+  main checkout.
+- Run `scripts/act setup` in a new worktree before seeding (it needs `pnpm install`).
+- Slot 0 is the main checkout; a worktree claims the next free slot (max 3). Slot N uses backend `9000+N`, storefront
+  `8000+N`, MCP `7000+N`, and database `act_template` (slot 0) or `act_template_N`. `act run` exports these as env
+  overrides; it never writes `.env`.
+- The buyer agent's key-directory port is fixed at 8787, so `act smoke` V10 cannot run on two slots at once.
+- Never open `.env` files; check env names only (`act preflight` does this).
 
 ## Package Manager
 
