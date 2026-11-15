@@ -17,6 +17,11 @@ for n in AGENT_FIRST_PARTY_KEY AGENT_WBA_SIGNING_KEY PUBLIC_ORIGIN MODEL_PROVIDE
 [ -z "$miss" ] && ok "env names present" || no "env names missing:$miss"
 if out=$(cd "$ROOT" && node -e 'console.log(require("./packages/core/dist").loadStoryline().id)' 2>&1); then ok "storyline: $out"
 else no "storyline: $(echo "$out" | grep -m1 'Error:' | sed 's/^Error: //')"; fi
+if [ "$(node -p "!!require('$ROOT/storylines/$STORYLINE_ID/storyline.json').voice" 2>/dev/null)" = true ]; then
+  command -v livekit-server >/dev/null && ok "livekit-server installed" || no "livekit-server missing: brew install livekit"
+  vm=${VOICE_LLM_MODEL:-gemma4:latest}
+  curl -s localhost:11434/api/tags | grep -q "\"name\":\"$vm\"" && ok "voice model: ollama $vm" || no "voice model: ollama has no $vm (ollama pull $vm)"
+fi
 for p in $BP $SP; do
   pids=$(listeners "$p"); free=1
   for pid in $pids; do owned "$pid" || free=0; done

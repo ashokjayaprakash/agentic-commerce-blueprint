@@ -20,15 +20,21 @@ claim_slot() {
 }
 SLOT=$(claim_slot)
 BP=$((9000 + SLOT)); SP=$((8000 + SLOT)); MP=$((7000 + SLOT))
+LP=$((7880 + SLOT)); VP=$((8090 + SLOT)) # LiveKit dev server (rtc tcp 7890+N, udp 7895+N) and the voice worker's health port
 STORYLINE_ID=${STORYLINE:-fashion-eur}
 if [ "$SLOT" = 0 ]; then DB=act_template; else DB=act_template_$SLOT; fi
 [ "$STORYLINE_ID" = fashion-eur ] || DB=${DB}_${STORYLINE_ID//-/_}
 
-# env_for <backend|storefront>: run in a subshell; exports the main checkout's env file plus slot overrides.
+# env_for <backend|storefront|voice|livekit>: run in a subshell; exports the main checkout's env file plus slot overrides.
+# The voice worker and LiveKit use the storefront env (agent key, model names) plus apps/voice/.env when present.
 env_for() {
+  local app=$1
+  case "$1" in voice|livekit) app=storefront;; esac
   set -a
   # shellcheck disable=SC1090
-  . "$MAIN/apps/$1/.env"
+  . "$MAIN/apps/$app/.env"
+  # shellcheck disable=SC1090
+  if [ "$app" = storefront ] && [ "$1" != storefront ] && [ -f "$MAIN/apps/voice/.env" ]; then . "$MAIN/apps/voice/.env"; fi
   set +a
   export DATABASE_URL="${DATABASE_URL%/*}/$DB"
   export PUBLIC_ORIGIN="http://localhost:$SP" STOREFRONT_URL="http://localhost:$SP"
@@ -39,6 +45,9 @@ env_for() {
   export AGENTIC_UCP_BASE_URL="http://localhost:$BP" UCP_AGENT_HEADER="profile=\"http://localhost:$SP/.well-known/ucp\""
   export NEXT_PUBLIC_DEFAULT_REGION=$(node -p "require('$ROOT/storylines/$STORYLINE_ID/storyline.json').region.countries[0]")
   if [ "$1" = backend ]; then export PORT=$BP; else export PORT=$SP; fi
+  export LIVEKIT_URL="ws://localhost:$LP" LIVEKIT_API_KEY="${LIVEKIT_API_KEY:-devkey}" LIVEKIT_API_SECRET="${LIVEKIT_API_SECRET:-secret}"
+  export LIVEKIT_KEYS="$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET"
+  export VOICE_WORKER_PORT=$VP VOICE_STAGE="${VOICE_STAGE:-local}"
   if [ "$SLOT" != 0 ] || [ "$STORYLINE_ID" != fashion-eur ]; then
     local k; k=$(pub_key); [ -n "$k" ] && export NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY="$k"
   fi

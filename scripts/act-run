@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run: start backend/storefront/mcp/all on this slot's ports; "run stop" stops them
+# run: start backend/storefront/voice/mcp/all on this slot's ports; "run stop" stops them
 set -euo pipefail
 . "$(dirname "$0")/_lib.sh"
 what=${1:-all}; mkdir -p "$LOGS"
@@ -36,10 +36,10 @@ start_svc() { # start_svc <name> <port> <health-url> <dir> <cmd...>
 }
 
 if [ "$what" = stop ]; then
-  stop_svc backend "$BP"; stop_svc storefront "$SP"; echo "stopped slot $SLOT services"; exit 0
+  stop_svc backend "$BP"; stop_svc storefront "$SP"; stop_svc voice "$VP"; stop_svc livekit "$LP"; echo "stopped slot $SLOT services"; exit 0
 fi
 "$(dirname "$0")/act-preflight" >/dev/null || { "$(dirname "$0")/act-preflight"; exit 1; }
-case "$what" in backend|storefront|mcp|all) ;; *) echo "usage: act run [backend|storefront|mcp|all|stop]" >&2; exit 2;; esac
+case "$what" in backend|storefront|voice|mcp|all) ;; *) echo "usage: act run [backend|storefront|voice|mcp|all|stop]" >&2; exit 2;; esac
 if [ "$what" = backend ] || [ "$what" = all ]; then
   start_svc backend "$BP" "http://localhost:$BP/health" apps/backend pnpm exec medusa develop
 fi
@@ -49,6 +49,14 @@ if [ "$what" = storefront ] || [ "$what" = all ]; then
   if [ "$(cat "$last" 2>/dev/null)" != "$STORYLINE_ID" ]; then rm -rf "$ROOT/apps/storefront/.next"; fi
   mkdir -p "$LOGS"; echo "$STORYLINE_ID" > "$last"
   start_svc storefront "$SP" "http://localhost:$SP/.well-known/ucp" apps/storefront pnpm exec next dev -p "$SP"
+fi
+if [ "$what" = voice ]; then
+  # LiveKit dev server (keys from LIVEKIT_KEYS, default devkey/secret), then the worker that joins its rooms.
+  [ "$(node -p "!!require('$ROOT/storylines/$STORYLINE_ID/storyline.json').voice")" = true ] \
+    || { echo "✗ storyline $STORYLINE_ID has no voice settings (try STORYLINE=kirana-inr)" >&2; exit 1; }
+  start_svc livekit "$LP" "http://localhost:$LP" . livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --port "$LP" \
+    --rtc.tcp_port $((LP + 10)) --udp-port $((LP + 15))
+  start_svc voice "$VP" "http://localhost:$VP" apps/voice pnpm exec tsx src/main.ts start
 fi
 # MCP (apps/mcp) is a stdio server with no listening port: nothing to start (slot port $MP is reserved).
 [ "$what" = mcp ] && echo "mcp: stdio server, no port to start (reserved $MP)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check: lint and tsc for both apps against the baselines (exit 0 at or under baseline)
+# check: lint and tsc for the apps against the baselines (exit 0 at or under baseline)
 set -euo pipefail
 . "$(dirname "$0")/_lib.sh"
 fail=0; mkdir -p "$LOGS"
@@ -21,4 +21,7 @@ git -C "$ROOT" checkout -- apps/storefront/tsconfig.tsbuildinfo 2>/dev/null || t
 cd "$ROOT/apps/backend"
 rc=0; pnpm exec tsc --noEmit > "$LOGS/check-be-tsc.log" 2>&1 || rc=$?
 report "backend tsc" "$(grep -c 'error TS' "$LOGS/check-be-tsc.log" | grep -v '^0$' || true)" $rc 4 ", baseline 4"
+cd "$ROOT/apps/voice"
+rc=0; pnpm exec tsc --noEmit > "$LOGS/check-voice-tsc.log" 2>&1 || rc=$?
+report "voice tsc" "$(grep -c 'error TS' "$LOGS/check-voice-tsc.log" | grep -v '^0$' || true)" $rc 0 ""
 exit $fail
