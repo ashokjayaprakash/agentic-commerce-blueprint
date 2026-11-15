@@ -6,6 +6,7 @@ import { notifyCartUpdated } from "@lib/util/cart-events"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
+import { useBrand } from "@modules/assistant/brand"
 import { openAssistant } from "@modules/assistant/open"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
@@ -40,6 +41,7 @@ export default function ProductActions({
   disabled,
   returnsLine,
 }: ProductActionsProps) {
+  const { agentName } = useBrand()
   const router = useRouter()
   const pathname = usePathname()
   // Preselected on the server so the form posts a valid variant without JavaScript.
@@ -211,7 +213,7 @@ export default function ProductActions({
 
           {product.description && (
             <p
-              className="whitespace-pre-line text-mira-ink2"
+              className="whitespace-pre-line text-brand-ink2"
               data-testid="product-description"
             >
               {product.description}
@@ -227,7 +229,7 @@ export default function ProductActions({
               isAdding ||
               !isValidVariant
             }
-            className="h-12 w-full rounded-full bg-mira-ink font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-12 w-full rounded-full bg-brand-ink font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="add-product-button"
           >
             {!selectedVariant
@@ -237,8 +239,8 @@ export default function ProductActions({
               : `Add to bag${selectedPrice ? ` · ${selectedPrice.calculated_price}` : ""}`}
           </button>
         </form>
-        <div className="mt-2 flex items-center gap-x-2 rounded-xl border border-dashed border-mira-line px-4 py-3 text-sm text-mira-ink2">
-          <span className="text-mira-accent">✦</span>
+        <div className="mt-2 flex items-center gap-x-2 rounded-xl border border-dashed border-brand-line px-4 py-3 text-sm text-brand-ink2">
+          <span className="text-brand-accent">✦</span>
           <span>Not sure about the size?</span>
           <button
             type="button"
@@ -247,14 +249,14 @@ export default function ProductActions({
                 product: { handle: product.handle ?? "", title: product.title },
               })
             }
-            className="font-semibold text-mira-accent hover:underline"
-            data-testid="product-ask-mira"
+            className="font-semibold text-brand-accent hover:underline"
+            data-testid="product-ask-agent"
           >
-            Ask Mira
+            Ask {agentName}
           </button>
         </div>
         {policyLine && (
-          <p className="text-sm text-mira-ink2" data-testid="product-policy-line">
+          <p className="text-sm text-brand-ink2" data-testid="product-policy-line">
             {policyLine}
           </p>
         )}

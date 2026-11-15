@@ -1,5 +1,13 @@
 const path = require("path")
 
+// Brand colours come from the active storyline; the literals are the fallback.
+let brandColors = {}
+try {
+  const id = process.env.STORYLINE || "fashion-eur"
+  const file = path.join(__dirname, "..", "..", "storylines", id, "storyline.json")
+  brandColors = JSON.parse(require("fs").readFileSync(file, "utf8")).brand?.colors ?? {}
+} catch {}
+
 module.exports = {
   darkMode: "class",
   presets: [require("@medusajs/ui-preset")],
@@ -20,13 +28,13 @@ module.exports = {
         padding: "padding-top padding-right padding-bottom padding-left",
       },
       colors: {
-        mira: {
+        brand: {
           bg: "#ffffff",
           soft: "#f7f7fa",
-          ink: "#111110",
+          ink: brandColors.primary ?? "#111110",
           ink2: "#55544f",
           line: "#e6e4df",
-          accent: "#34507e",
+          accent: brandColors.accent ?? "#34507e",
           accentSoft: "#edf1f8",
           ok: "#15803d",
           warn: "#b45309",

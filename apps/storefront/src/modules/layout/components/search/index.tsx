@@ -129,11 +129,11 @@ const Search = () => {
           open()
         }}
         aria-label="Search products"
-        className="flex items-center hover:text-mira-ink small:w-80 small:gap-x-2 small:rounded-full small:bg-mira-soft small:px-4 small:py-2"
+        className="flex items-center hover:text-brand-ink small:w-80 small:gap-x-2 small:rounded-full small:bg-brand-soft small:px-4 small:py-2"
         data-testid="nav-search-button"
       >
         <MagnifyingGlass />
-        <span className="hidden small:inline truncate whitespace-nowrap text-sm text-mira-ink2">
+        <span className="hidden small:inline truncate whitespace-nowrap text-sm text-brand-ink2">
           Search tees, sweatshirts, joggers…
         </span>
       </Link>

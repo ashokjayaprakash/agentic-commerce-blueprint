@@ -3,7 +3,9 @@ import { Metadata } from "next"
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getBaseURL } from "@lib/util/env"
+import { AGENT_NAME, STORE_NAME } from "@lib/util/site"
 import { StoreCartShippingOption } from "@medusajs/types"
+import { BrandProvider } from "@modules/assistant/brand"
 import AssistantPanel from "@modules/assistant/components/assistant-panel"
 import { AssistantProvider } from "@modules/assistant/components/chat"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
@@ -27,6 +29,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
   }
 
   return (
+    <BrandProvider storeName={STORE_NAME} agentName={AGENT_NAME}>
     <AssistantProvider>
       <Nav />
       {customer && cart && (
@@ -44,5 +47,6 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
       <Footer />
       <AssistantPanel />
     </AssistantProvider>
+    </BrandProvider>
   )
 }

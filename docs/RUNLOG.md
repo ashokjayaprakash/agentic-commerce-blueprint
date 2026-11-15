@@ -166,3 +166,21 @@ Changed: `packages/core/` (`@act/core`: zod `storylineSchema`, `Storyline`, `loa
 Checks (slot 1): `act preflight` pass incl. `✓ storyline: fashion-eur`; `STORYLINE=nope act preflight` exit 1 with the error listing available ids; backend log shows `storyline=fashion-eur`; `act smoke` V3-V10 all pass; `act test` unit 21/21; `act check` backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4).
 
 Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so the boot log lives in `medusa-config.ts`. ESLint `no-restricted-imports` deferred (see decisions.md).
+
+## B2 — Brand and persona
+
+2026-11-15, branch `task/B2-brand`.
+
+- Storefront: store and agent names, page titles, placeholders and aria labels now come from `storyline.brand`
+  (server: `STORE_NAME`/`AGENT_NAME` in `src/lib/util/site.ts`; client: new `src/modules/assistant/brand.tsx`
+  `BrandProvider`/`useBrand`, mounted in `(main)/layout.tsx` and a new `app/oauth-ui/layout.tsx`).
+- Assistant prompt (`app/api/assistant/route.ts`): identity line is `Your name is <agentName>. <persona>`; rest unchanged.
+- Backend: `poppy.json`, `openapi.json`, `lib/returns.ts` use the storyline; no scripts touched.
+- Renames: Tailwind `mira` palette to `brand` (primary/accent from `storylines/<id>/storyline.json`, literals as
+  fallback), `AskMiraButton` to `AskAgentButton`, event `assistant:open`, test ids `*-ask-agent`.
+- Logo: none hardcoded, skipped. Persona text in `fashion-eur` still says "Medusa store ... EUR" (data, B3/B5).
+- Checks: `act check` ok (lint 16/16, tsc 0/4); `act smoke` all pass (V10 failed once on first run, passed on rerun);
+  with agentName "Nova" the home page shows "Ask Nova" and the assistant replied "I am Nova ..."; JSON reverted;
+  `grep -i mira` in src (excluding scripts/tests) has no hits.
+- Open: `act-seed` and `src/scripts/seed-mira-catalog.ts` keep the name (B5). Other docs/evals not scanned for the
+  old test ids.

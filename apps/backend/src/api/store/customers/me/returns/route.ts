@@ -11,7 +11,7 @@ const Body = z.object({
   confirm: z.boolean().optional(),
 })
 
-// POST /store/customers/me/returns: Ask Mira's return quote, or the return itself with confirm=true.
+// POST /store/customers/me/returns: the assistant's return quote, or the return itself with confirm=true.
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const parsed = Body.safeParse(req.body)
   if (!parsed.success) {

@@ -35,7 +35,7 @@ const DemoBanner = () => {
 
   return (
     <div
-      className="bg-mira-ink px-4 py-2 text-center text-xs text-white"
+      className="bg-brand-ink px-4 py-2 text-center text-xs text-white"
       data-testid="demo-banner"
     >
       {[...lines, DEMO_NOTICE].join(" · ")}

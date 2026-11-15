@@ -13,7 +13,7 @@ const ImageGallery = ({ images }: ImageGalleryProps) => {
           return (
             <div
               key={image.id}
-              className="relative aspect-square w-full overflow-hidden rounded-xl bg-mira-soft shadow-none border-0"
+              className="relative aspect-square w-full overflow-hidden rounded-xl bg-brand-soft shadow-none border-0"
               id={image.id}
             >
               {!!image.url && (
