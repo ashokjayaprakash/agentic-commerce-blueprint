@@ -397,7 +397,7 @@ export const buildTools = (ctx: ToolCtx) => {
           cart = (await ucpPut(`/ucp/carts/${cartId}`, { line_items }, ownCart(ctx, cartId))).data
         } else {
           const res = await ucpPost("/ucp/carts", {
-            context: { address_country: ctx.countryCode },
+            context: { address_country: ctx.countryCode, currency: storyline.region.currencyCode },
             line_items,
           })
           cart = res.data
@@ -448,6 +448,7 @@ export const buildTools = (ctx: ToolCtx) => {
         const res = await ucpPost("/ucp/checkout-sessions", {
           line_items: cart.line_items.map((l) => ({ item: { id: l.item.id }, quantity: l.quantity })),
           buyer: { email: buyerEmail },
+          context: { address_country: ctx.countryCode, currency: storyline.region.currencyCode },
         })
         if (!res.secret) throw new UcpError(502, "missing_session_secret", "Checkout could not be secured.")
         session.buyerEmail = buyerEmail
