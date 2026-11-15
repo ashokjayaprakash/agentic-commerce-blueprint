@@ -3,7 +3,7 @@
   "name": "Shopping agent",
   "kind": "internal",
   "role": "shopper",
-  "channels": ["web-chat"],
+  "channels": ["web-chat", "pos"],
   "principal": "first-party-key",
   "status": "active"
 }

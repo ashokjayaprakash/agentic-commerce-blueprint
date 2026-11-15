@@ -4,6 +4,8 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { anthropic } from "@ai-sdk/anthropic"
 import type { LanguageModel } from "ai"
 
+import { storyline } from "@lib/storyline"
+
 /**
  * Provider-agnostic model client.
  *
@@ -51,3 +53,10 @@ export const AGENTIC_UCP_BASE_URL = (
 
 export const UCP_AGENT_HEADER =
   process.env.UCP_AGENT_HEADER ?? 'profile="http://localhost:8000/.well-known/ucp"'
+
+/**
+ * Counter-sale (POS) storyline: the agent's UCP calls carry the POS publishable key, so the backend puts carts in the
+ * POS sales channel with Counter pickup and a walk-in buyer (no address, no buyer details). Same tools as web.
+ */
+export const POS_CHANNEL = storyline.channels[0] === "pos"
+export const WALK_IN_EMAIL = `walkin@${storyline.id}.local`

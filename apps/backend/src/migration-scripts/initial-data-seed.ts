@@ -1,5 +1,6 @@
 import { MedusaContainer } from "@medusajs/framework";
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies";
+import { storyline } from "../lib/storyline";
 import {
   ContainerRegistrationKeys,
   ModuleRegistrationName,
@@ -108,7 +109,8 @@ export default async function initial_data_seed({
           "pp_system_default",
           // Requirement for checkout: Stripe (sandbox/test keys work as-is) must
           // be enabled on the region, so new environments start checkout-ready.
-          "pp_stripe_stripe",
+          // A "manual" storyline registers no Stripe provider (medusa-config.ts), so skip it there.
+          ...(storyline.payment === "manual" ? [] : ["pp_stripe_stripe"]),
         ],
           metadata: DEFAULT_REGION_STORE_POLICIES,
         },

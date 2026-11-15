@@ -1,6 +1,7 @@
 import { configureStoreSearch, defineMiddlewares } from '@medusajs/framework/http'
 import { agentGateway } from '../lib/agent-gateway'
 import { oauthHandler } from '../lib/oauth-handler'
+import { posChannel } from '../lib/pos-channel'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -11,6 +12,12 @@ export default defineMiddlewares({
     ...['/ucp', '/acp', '/agent', '/.well-known', '/poppy'].map((matcher) => ({
       matcher,
       middlewares: [agentGateway],
+    })),
+    // POS channel: callers with the POS publishable key get counter-sale defaults and carts in the POS sales channel.
+    ...['/ucp/carts', '/ucp/checkout-sessions'].map((matcher) => ({
+      method: ['POST' as const],
+      matcher,
+      middlewares: [posChannel],
     })),
     // Better Auth (OAuth authorization server). Deliberately not behind the
     // agent gateway: sign-in and token traffic must not be rate limited as anonymous.

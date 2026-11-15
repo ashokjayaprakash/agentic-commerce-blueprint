@@ -167,6 +167,27 @@ scripts/act run stop
 Prerequisites: Docker with `dtc-postgres` running (`docker start dtc-postgres`), Ollama with `gemma4:latest` (or
 `MODEL_PROVIDER=anthropic` + key), Node 22+, pnpm 10. `scripts/act help` lists every command.
 
+## Channels: web and POS
+
+A storyline lists the sales channels it serves in `storyline.json` (`"channels": ["web"]` by default; `kirana-inr` is
+`["pos"]`). A channel is a Medusa sales channel; the tools are the same on every channel (UCP REST `/ucp/v1`, MCP
+`/ucp/mcp`, backend `/ucp/*`), only the channel rules differ.
+
+| | web (delivery) | POS (counter sale) |
+| --- | --- | --- |
+| Flow | search, cart, address and buyer details, shipping, pay | search, cart, place order |
+| Shipping | Standard Shipping (customer address) | Counter pickup, price 0, chosen automatically |
+| Address | asked | not asked (the store's own address, from `store.address`, is filled in) |
+| Buyer | email required | walk-in `walkin@<storyline-id>.local` unless the caller sends an email |
+| Payment | storyline adapter | storyline adapter (kirana: `manual`); the "Place order" card still asks the shopper to approve |
+
+`act seed` creates the `POS` sales channel, its own publishable key, the Counter pickup option and the walk-in customer
+for a storyline with `pos`. A POS client sends that key on its UCP calls (`x-publishable-api-key: <POS key>`; read it
+from the Admin under Settings, Publishable API keys, "POS"; never commit it) and then calls the same tools, e.g.
+`create_checkout` with just `line_items`: the checkout comes back `ready_for_complete` with Counter pickup selected.
+Without the key the call is a normal web call. The shopper agent sends the key itself on a POS storyline
+(`POS_PUBLISHABLE_KEY`, filled in by `act run` from the slot's database). Design notes: `docs/decisions.md` (F1).
+
 ## Add a use case
 
 Use the **`new-storyline`** skill with a short brief (use case, names, persona and language, region/currency/locale,

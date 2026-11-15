@@ -7,7 +7,7 @@ import { getAuthHeaders } from "@lib/data/cookies"
 import { getStorePolicies } from "@lib/data/store-policies"
 import { atLeast, autonomyRefusal, backendRefusal, PolicyRefusal } from "./policy"
 import { clearConsent, getConsents, markConsentUsed, recordConsent } from "./consent-client"
-import { AGENTIC_UCP_BASE_URL } from "./config"
+import { AGENTIC_UCP_BASE_URL, POS_CHANNEL, WALK_IN_EMAIL } from "./config"
 import { getPaymentAdapter } from "@lib/payment"
 import { UcpError, ucpGet, ucpPost, ucpPut } from "./ucp-client"
 import { convertToLocale, formatMoney } from "@lib/util/money"
@@ -353,7 +353,7 @@ export const buildTools = (ctx: ToolCtx) => {
     })
   }
 
-  return {
+  const tools = {
     searchCatalog: tool({
       description: "Search the product catalog. Always search before recommending or adding products.",
       inputSchema: z.object({ query: z.string() }),
@@ -436,7 +436,8 @@ export const buildTools = (ctx: ToolCtx) => {
       execute: guard(async ({ cartId, buyerEmail: given }) => {
         if (!atLeast("L2")) throw autonomyRefusal("L2")
         const customer = session.customer
-        const buyerEmail = customer?.email ?? given
+        // Counter sale: no buyer details; the walk-in buyer unless an email was given.
+        const buyerEmail = POS_CHANNEL ? (given ?? customer?.email ?? WALK_IN_EMAIL) : (customer?.email ?? given)
         if (!buyerEmail) return { needsDetails: true as const }
         const cart = (await ucpGet(`/ucp/carts/${cartId}`, ownCart(ctx, cartId))).data as UcpResource
         checkCartPolicy(
@@ -458,6 +459,10 @@ export const buildTools = (ctx: ToolCtx) => {
           quotedTotalMinor: totalMinor(res.data),
           currency: res.data.currency,
           attempts: 0,
+        }
+        if (POS_CHANNEL) {
+          // The backend already set Counter pickup and the store's address for the POS channel.
+          return { ...summary(res.data), readyToPay: res.data.status === "ready_for_complete", pos: true, buyer: { email: buyerEmail } }
         }
         if (!customer) return summary(res.data)
 
@@ -587,4 +592,7 @@ export const buildTools = (ctx: ToolCtx) => {
       }),
     }),
   }
+  // A counter sale has no shipping address to set.
+  const { setShippingAddress, ...withoutAddress } = tools
+  return POS_CHANNEL ? withoutAddress : { ...withoutAddress, setShippingAddress }
 }

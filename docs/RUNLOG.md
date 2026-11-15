@@ -265,3 +265,22 @@ Cause now: the plugin's create-checkout-session workflow uses `currency_code: in
 ### E1 rerun 2 — kirana purchase (after currency fix, commit 1a5baaf)
 
 Agent purchase with manual payment (gemma4:latest, L2, one attempt): PASS on the commerce flow. searchCatalog, addToCart (₹58.00), planCheckout (ready_for_complete), pay turn (manual) and getOrder all worked. Order `order_01M7ED24BG4EJC4MD5166GZ61B` (displayId 1), status pending, total ₹98.00 INR (₹58.00 atta + shipping), reply in Hinglish. The eval case reported FAIL only because its regex `/order_/` did not match the reply, which wrote "#01M7ED24..." instead. The model's own setShippingAddress and purchase calls were refused ("run planCheckout first"); the order came from the eval's pay turn (payment-method + purchase endpoints), not from the model's tool call. Services stopped.
+
+## F1 — POS channel (2026-11-15)
+
+Branch `task/F1-pos` (from main 7e5074c), slot 1, DB `act_template_1_kirana_inr` (created fresh; a first partial one from the failed migration below was dropped).
+
+- Manifest: `channels` (`web`|`pos`, default `["web"]`) and optional `store.address` in `@act/core`; kirana-inr is `["pos"]` with a Bengaluru store address; agent registry accepts `pos` (shopper lists it).
+- Seed (`seed-storyline.ts`, idempotent): `POS` sales channel (`metadata.channel = "pos"`), own publishable key linked to it, stock location and all products linked, `Counter pickup` option (0, same service zone), walk-in customer. Stock location address now comes from the manifest.
+- Backend: `src/lib/pos-channel.ts` middleware on `POST /ucp/carts` and `/ucp/checkout-sessions` (see `docs/decisions.md`): the plugin routes do not honour the publishable key, so with the POS key the middleware fills walk-in email and the store address before the plugin handler and moves the cart to the POS channel before replying. No plugin hooks used (TASKS 0.3 not triggered).
+- Storefront: `/ucp/mcp` and `/ucp/v1` (Store API based) create the cart with the POS key and apply Counter pickup, walk-in buyer and store address; checkout body shows `selected_option`. Agent: sends the POS key, `planCheckout` skips email/address and returns `readyToPay`, `setShippingAddress` hidden, prompt without delivery wording, chat shows no contact/shipping card.
+- Scripts: `_lib.sh` exports `POS_PUBLISHABLE_KEY` from the slot DB; default publishable key lookup ignores the POS key. `.env.template` documents the variable.
+- Fix found on the way: the migration seed hardcoded `pp_stripe_stripe` on its region, so `db:migrate` failed on a fresh DB for `payment: "manual"`; now skipped for manual.
+
+Evidence (kirana-inr, L2, gemma4:latest):
+- Backend UCP `POST /ucp/checkout-sessions` with the POS key and only `line_items`: `ready_for_complete`, buyer walk-in, total 5800 minor; cart in sales channel POS, shipping method Counter pickup 0, store address on the cart.
+- Storefront MCP `/ucp/mcp` with the POS key (`search_catalog`, `create_checkout`): `requires_escalation` (that surface never takes payment), Counter pickup selected, fulfilment 0, total 5800, cart in POS. `complete_checkout` there cannot place an order by design, so the complete step was exercised through the agent path.
+- Agent (eval runner with a temp case in /tmp: "Chakki Fresh Atta 1 kg dena" then add, checkout, confirm, pay, status): PASS; no `setShippingAddress` call. Order `order_01M7EFBJPYYSTVSCCV9ST364GQ` (display 1): sales channel POS, currency INR, shipping Counter pickup 0, total 58 (INR major units) for one 1 kg atta, email walkin@kirana-inr.local, status pending (manual adapter).
+- `act smoke`: V3-V9 pass, V10 fails (fashion-only, expected). `act check`: backend lint 0, storefront lint 16 (baseline 16), storefront tsc 0, backend tsc 4 (baseline 4). `act test`: 21/21. Services stopped.
+
+Open: a storyline with both `web` and `pos` shares one Counter pickup option: web agent checkouts auto-pick the cheapest option (the plugin's `ensure-shipping-method`), which would be pickup; needs a channel-scoped option (own stock location or rule) before mixing. `docs/kirana-trd.md` appeared untracked in the worktree during the task (not mine) and is left out of the commit.

@@ -21,6 +21,19 @@ export const storylineSchema = z.object({
     locale: z.string().min(2),
   }),
   payment: z.enum(["stripe", "manual"]),
+  // Sales channels the storyline serves. The first one is what the shopper agent uses. "pos" is a counter
+  // sale: Counter pickup, no address, walk-in buyer (see docs/decisions.md).
+  channels: z.array(z.enum(["web", "pos"])).min(1).default(["web"]),
+  // The store's own address; fills the address a counter sale does not ask for.
+  store: z
+    .object({
+      address: z.object({
+        street: z.string().min(1),
+        city: z.string().min(1),
+        postalCode: z.string().min(1),
+      }),
+    })
+    .optional(),
   fixtures: z.string().min(1),
   smoke: z.object({ productQuery: z.string().min(1) }),
 })

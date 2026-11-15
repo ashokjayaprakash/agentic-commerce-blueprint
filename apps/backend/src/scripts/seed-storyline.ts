@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { ExecArgs } from "@medusajs/framework/types"
+import { CreateSalesChannelDTO, ExecArgs } from "@medusajs/framework/types"
 import {
   ContainerRegistrationKeys,
   MedusaError,
@@ -9,21 +9,26 @@ import {
 } from "@medusajs/framework/utils"
 import {
   createCustomerAddressesWorkflow,
+  createApiKeysWorkflow,
   createCustomersWorkflow,
   createInventoryLevelsWorkflow,
   createProductCategoriesWorkflow,
   createProductsWorkflow,
   createRegionsWorkflow,
+  createSalesChannelsWorkflow,
   createShippingOptionsWorkflow,
   createStockLocationsWorkflow,
   createTaxRegionsWorkflow,
   deleteProductsWorkflow,
   deleteRegionsWorkflow,
+  linkProductsToSalesChannelWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
   updateCustomersWorkflow,
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
+import { POS_CHANNEL_NAME, POS_KEY_TITLE, walkInEmail } from "../lib/pos"
 import { storyline } from "../lib/storyline"
 
 type CatalogFixture = {
@@ -129,7 +134,7 @@ export default async function seedStoryline({ container }: ExecArgs) {
   let location: { id: string } = foundLocation
   if (!location) {
     const { result } = await createStockLocationsWorkflow(container).run({
-      input: { locations: [{ name: locationName, address: { city: "Bengaluru", country_code: cfg.countries[0].toUpperCase(), address_1: "" } }] },
+      input: { locations: [{ name: locationName, address: { city: storyline.store?.address.city ?? "", country_code: cfg.countries[0].toUpperCase(), address_1: storyline.store?.address.street ?? "", postal_code: storyline.store?.address.postalCode } }] },
     })
     location = { id: result[0].id }
     const fulfillment = container.resolve(Modules.FULFILLMENT)
@@ -231,6 +236,84 @@ export default async function seedStoryline({ container }: ExecArgs) {
   if (levels.length) {
     await createInventoryLevelsWorkflow(container).run({ input: { inventory_levels: levels } })
     log(`${levels.length} inventory levels created`)
+  }
+
+  // POS channel (counter sales): own sales channel + publishable key, the stock location and every product linked to
+  // it, a 0-price "Counter pickup" option, and the walk-in buyer. Web products stay in the default channel too.
+  if (storyline.channels.includes("pos")) {
+    const { data: salesChannels } = await query.graph({ entity: "sales_channel", fields: ["id", "name"] })
+    let pos: { id: string } | undefined = salesChannels.find((c) => c.name === POS_CHANNEL_NAME)
+    if (!pos) {
+      const { result } = await createSalesChannelsWorkflow(container).run({
+        input: { salesChannelsData: [
+            // The DTO type omits metadata, which the sales channel model stores (pos-channel.ts reads it).
+            { name: POS_CHANNEL_NAME, description: "Counter sales", metadata: { channel: "pos" } } as CreateSalesChannelDTO,
+          ],
+        },
+      })
+      pos = { id: result[0].id }
+      log("POS sales channel created")
+    }
+    const posId = pos.id
+
+    const { data: keys } = await query.graph({ entity: "api_key", fields: ["id", "title"], filters: { type: "publishable" } })
+    if (!keys.some((k) => k.title === POS_KEY_TITLE)) {
+      const { result } = await createApiKeysWorkflow(container).run({
+        input: { api_keys: [{ title: POS_KEY_TITLE, type: "publishable", created_by: "" }] },
+      })
+      await linkSalesChannelsToApiKeyWorkflow(container).run({ input: { id: result[0].id, add: [posId] } })
+      log("POS publishable key created")
+    }
+
+    const { data: [loc] } = await query.graph({ entity: "stock_location", fields: ["id", "sales_channels.id"], filters: { id: location.id } })
+    if (!loc.sales_channels?.some((c) => c?.id === posId)) {
+      await linkSalesChannelsToStockLocationWorkflow(container).run({ input: { id: location.id, add: [posId] } })
+    }
+
+    const { data: posProducts } = await query.graph({ entity: "product", fields: ["id", "sales_channels.id"] })
+    const unlinked = posProducts.filter((p) => !p.sales_channels?.some((c) => c?.id === posId)).map((p) => p.id)
+    if (unlinked.length) {
+      await linkProductsToSalesChannelWorkflow(container).run({ input: { id: posId, add: unlinked } })
+      log(`${unlinked.length} products linked to POS`)
+    }
+
+    const { data: pickup } = await query.graph({ entity: "shipping_option", fields: ["id"], filters: { name: "Counter pickup" } })
+    if (!pickup.length) {
+      const [set] = await container
+        .resolve(Modules.FULFILLMENT)
+        .listFulfillmentSets({ name: `${locationName} delivery` }, { relations: ["service_zones"] })
+      const { data: [shippingProfile] } = await query.graph({ entity: "shipping_profile", fields: ["id"] })
+      await createShippingOptionsWorkflow(container).run({
+        input: [
+          {
+            name: "Counter pickup",
+            price_type: "flat",
+            provider_id: "manual_manual",
+            service_zone_id: set.service_zones[0].id,
+            shipping_profile_id: shippingProfile.id,
+            type: { label: "Counter pickup", description: "Collected at the counter.", code: "pickup" },
+            prices: [
+              { currency_code: currency, amount: 0 },
+              { region_id: region.id, amount: 0 },
+            ],
+            rules: [
+              { attribute: "enabled_in_store", value: "true", operator: "eq" },
+              { attribute: "is_return", value: "false", operator: "eq" },
+            ],
+          },
+        ],
+      })
+      log("Counter pickup shipping option created")
+    }
+
+    const walkIn = walkInEmail()
+    const [existingWalkIn] = await container.resolve(Modules.CUSTOMER).listCustomers({ email: walkIn })
+    if (!existingWalkIn) {
+      await createCustomersWorkflow(container).run({
+        input: { customersData: [{ email: walkIn, first_name: "Walk-in", last_name: "Customer", has_account: false }] },
+      })
+      log(`walk-in customer ${walkIn} created`)
+    }
   }
 
   // Demo shopper(s)

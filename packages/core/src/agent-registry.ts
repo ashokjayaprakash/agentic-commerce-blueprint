@@ -6,7 +6,7 @@ export const agentSchema = z.object({
   kind: z.enum(["internal", "external"]),
   role: z.enum(["shopper", "buyer", "merchant", "supplier"]),
   channels: z.array(
-    z.enum(["web-chat", "ucp", "acp", "poppy", "mcp", "voice", "a2a"])
+    z.enum(["web-chat", "pos", "ucp", "acp", "poppy", "mcp", "voice", "a2a"])
   ),
   principal: z.enum(["first-party-key", "web-bot-auth", "oauth-dpop"]),
   status: z.enum(["active", "placeholder"]),

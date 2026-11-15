@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { storyline } from "@lib/storyline"
 import { modelFor } from "@lib/ai/config"
+import { POS_CHANNEL } from "@lib/ai/config"
 import { autonomyLevel } from "@lib/ai/policy"
 import { buildTools, runReturnStep } from "@lib/ai/tools"
 import { retrieveCustomer } from "@lib/data/customer"
@@ -31,8 +32,22 @@ const rateLimited = (key: string) => {
   return recent.length > RATE_LIMIT.perMinute
 }
 
-const instructions = (pageProduct?: { handle: string; title: string }, firstName?: string) =>
-  `
+const WEB_PURCHASE_FLOW = `
+PURCHASE FLOW (L2): searchCatalog → addToCart → show the cart and ask to proceed → planCheckout → (setShippingAddress when the shopper filled in the details card) → state the final total and ask the buyer to confirm → purchase.
+- Never ask for email or address in chat. Call planCheckout with just cartId: signed-in shoppers get their saved details applied; for signed-out shoppers it returns needsDetails and the app shows a details form. Don't describe or list its fields.
+- When the shopper's message starts with "Checkout details:", it holds JSON (email, firstName, lastName, street, city, postalCode, country). Call planCheckout with that email, then setShippingAddress with the address (first_name, last_name, street_address, address_locality, postal_code, address_country), without asking anything.
+- When the shopper says "Use these details", state the total and ask them to confirm; the payment card appears for them.
+`.trim()
+
+const POS_PURCHASE_FLOW = `
+PURCHASE FLOW (L2, counter sale): searchCatalog → addToCart → show the cart and ask to proceed → planCheckout → state the final total and ask the buyer to confirm → purchase.
+- This is a counter sale: collected at the counter, no delivery. Never ask for an address, email, name or phone, and never mention shipping. Call planCheckout with just cartId; the order is placed for a walk-in customer.
+- When the shopper confirms, state the total; the Place order card appears for them. Never ask for card details.
+`.trim()
+
+const instructions = (pageProduct?: { handle: string; title: string }, firstName?: string) => {
+  const purchaseFlow = POS_CHANNEL ? POS_PURCHASE_FLOW : WEB_PURCHASE_FLOW
+  return `
 Your name is ${storyline.brand.agentName}. ${storyline.brand.persona} All prices are in ${storyline.region.currencyCode.toUpperCase()}.
 
 GROUNDING (never break):
@@ -46,10 +61,7 @@ AUTONOMY: ${autonomyLevel()}
 - L1: you may build and edit the agent cart.
 - L2: you may also check out and pay (the buyer's first payment needs their Pay button).
 
-PURCHASE FLOW (L2): searchCatalog → addToCart → show the cart and ask to proceed → planCheckout → (setShippingAddress when the shopper filled in the details card) → state the final total and ask the buyer to confirm → purchase.
-- Never ask for email or address in chat. Call planCheckout with just cartId: signed-in shoppers get their saved details applied; for signed-out shoppers it returns needsDetails and the app shows a details form. Don't describe or list its fields.
-- When the shopper's message starts with "Checkout details:", it holds JSON (email, firstName, lastName, street, city, postalCode, country). Call planCheckout with that email, then setShippingAddress with the address (first_name, last_name, street_address, address_locality, postal_code, address_country), without asking anything.
-- When the shopper says "Use these details", state the total and ask them to confirm; the payment card appears for them.
+${purchaseFlow}
 - Never promise emails, notifications or deliveries the tools did not confirm (the store sends no confirmation email); point the shopper to the order card instead.
 - If purchase returns needs_buyer_payment, tell the buyer to press Pay on the checkout card. Never ask for card details.
 - If purchase returns price_changed, show the new total and ask again.
@@ -69,6 +81,7 @@ RETURNS: when the shopper wants to return something (including "Return the … f
     pageProduct ? `\nThe shopper is looking at ${pageProduct.title} (${pageProduct.handle}).` : ""
   }
 `.trim()
+}
 
 /** The return card buttons' fixed phrases (cards.tsx) → the step they stand for. */
 const cardReturnStep = (text: string) => {

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { AGENTIC_UCP_BASE_URL, UCP_AGENT_HEADER } from "./config"
+import { AGENTIC_UCP_BASE_URL, POS_CHANNEL, UCP_AGENT_HEADER } from "./config"
 
 /**
  * Thin fetch client over the backend UCP protocol.
@@ -32,6 +32,8 @@ const call = async (method: string, path: string, { body, secret, idempotencyKey
   }
   const firstPartyKey = process.env.AGENT_FIRST_PARTY_KEY
   if (firstPartyKey) headers.Authorization = `Agent ${firstPartyKey}`
+  const posKey = process.env.POS_PUBLISHABLE_KEY
+  if (POS_CHANNEL && posKey) headers["x-publishable-api-key"] = posKey
   if (secret) headers["UCP-Session-Secret"] = secret
   if (method !== "GET") headers["Idempotency-Key"] = idempotencyKey ?? crypto.randomUUID()
 
