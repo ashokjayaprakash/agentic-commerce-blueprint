@@ -526,3 +526,16 @@ Open: `VOICE_STAGE` set in `apps/voice/.env` overrides what you pass to `act run
   name and got no answer); merchant follow-up replies grounded in this distributor's orders, no instructions about
   other distributors; supplier agent no longer reveals its floor price in chat.
 - Open: browser click-through; Gate G.
+
+## G10 — Sarvam STT translit (2026-11-15)
+
+- `apps/voice/src/models.ts`: Saaras v3 `mode: "translit"` (was `codemix`), language from the storyline
+  (`voice.language`); `apps/voice/src/config.ts` type gains `language`. `storyline.json` yesWords add romanised forms
+  (`aama`, `okay`, `eduthukalaam`, `edunga`).
+- Why: codemix returned Tamil script, so the storyline's phrase words and aliases (English letters) never matched;
+  a spoken "ஓகே" did not accept the Pillsbury substitute.
+- Checks: 3 saved WAV clips by probe: codemix gave Tamil script and one clip resolved to no item; translit gave
+  romanised text and all three resolved to Aashirvaad atta (out → Pillsbury). Matcher: "Aa okay thaan adhu
+  eduthukalaam" → accept; "Chakra Gold tea kudunga" → no false accept.
+- Open: a yes plus a new item in one sentence ("okay, then Chakra Gold tea") accepts the substitute but drops the
+  new item; fixed by the planned single decision path (model with pending-offer state and an accept tool).

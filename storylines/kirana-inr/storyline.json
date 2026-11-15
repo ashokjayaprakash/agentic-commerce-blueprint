@@ -25,7 +25,7 @@
   "voice": {
     "language": "ta-IN",
     "sttPrompt": "A shopper at a Tamil kirana shop in Chennai speaks Tamil mixed with English item names. Transcribe the audio in Latin script (Tanglish), keeping brand names in English. Output only the transcript.",
-    "yesWords": ["aamaa", "sari", "seri", "yes", "ok", "podunga", "add"],
+    "yesWords": ["aamaa", "aama", "sari", "seri", "yes", "ok", "okay", "podunga", "add", "eduthukalaam", "edunga"],
     "billWords": ["bill pannu", "bill panunga", "that's all", "bill"],
     "removeWords": ["venaam", "vendam", "remove", "cancel"]
   },
