@@ -30,6 +30,7 @@ import {
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import { POS_CHANNEL_NAME, POS_KEY_TITLE, walkInEmail } from "../lib/pos"
 import { storyline } from "../lib/storyline"
+import type KiranaOpsModuleService from "../modules/kirana-ops/service"
 
 type CatalogFixture = {
   products: {
@@ -343,6 +344,32 @@ export default async function seedStoryline({ container }: ExecArgs) {
         input: { customersData: [{ email: walkIn, first_name: "Walk-in", last_name: "Customer", has_account: false }] },
       })
       log(`walk-in customer ${walkIn} created`)
+    }
+  }
+
+  // Lost sales (counter shops): one lost_sale row per `lostSalesThisWeek`, spread over the last week. Idempotent:
+  // only the missing seeded rows are added.
+  if (storyline.channels.includes("pos")) {
+    const kirana = container.resolve<KiranaOpsModuleService>("kiranaOps")
+    for (const p of catalog.products) {
+      for (const v of p.variants.filter((x) => x.lostSalesThisWeek)) {
+        const { data: [variant] } = await query.graph({ entity: "product_variant", fields: ["id"], filters: { sku: v.sku } })
+        if (!variant) continue
+        const seeded = await kirana.listLostSales({ variant_id: variant.id, requested_text: p.title })
+        const missing = v.lostSalesThisWeek! - seeded.length
+        if (missing > 0) {
+          const now = Date.now()
+          await kirana.createLostSales(
+            Array.from({ length: missing }, (_, i) => ({
+              variant_id: variant.id,
+              requested_text: p.title,
+              qty: 1,
+              ts: new Date(now - (seeded.length + i + 1) * 24 * 3600 * 1000),
+            }))
+          )
+          log(`${missing} lost sales seeded for ${v.sku}`)
+        }
+      }
     }
   }
 
