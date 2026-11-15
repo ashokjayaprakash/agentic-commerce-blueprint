@@ -1,0 +1,9 @@
+{
+  "id": "pda-local",
+  "name": "Personal agent (Poppy, local)",
+  "kind": "external",
+  "role": "shopper",
+  "channels": ["poppy"],
+  "principal": "oauth-dpop",
+  "status": "active"
+}

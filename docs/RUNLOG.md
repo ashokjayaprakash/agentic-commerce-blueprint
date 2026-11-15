@@ -197,3 +197,12 @@ Open: a Medusa project-level `src/loaders` dir is not loaded by Medusa 2.22, so 
 - EUR rendering: en-US + EUR gives "€69.00", same as before (checked with Intl).
 - Open: eval case purchase-and-order-status FAILED twice on the local model (qwen3.6 via OLLAMA_MODEL, AGENT_AUTONOMY_LEVEL=L2): searchCatalog "Medusa sweatshirt" returned nothing and the payment-method step 400'd, so it never reached ready_for_complete. Not reachable without a capable model; not currency-related as far as seen.
 - Open: `AGENT_MAX_*_EUR` env names unchanged; pre-commit warns NEXT_PUBLIC_STORE_* aren't in .env.template (inlined by next.config, not env).
+
+## C — Registry, skills, placeholders
+
+2026-11-15. Docs and skills only, no app code.
+
+- `agents/*.json` (shopper, reference-buyer, pda-local, procurement, supplier-3p) and `agents/README.md`; seeding still uses `seed-agent-clients`, wiring deferred.
+- `docs/extensions/`: voice-livekit, a2a, payment-paytm, forecasting-mcp, procurement-agent, supplier-agent-3p.
+- Skills: `.claude/skills/new-storyline`, `.claude/skills/template-or-storyline`; AGENTS.md section added; decision lines in `docs/decisions.md`.
+- Open: `new-storyline` references `storylines/kirana-inr` fixtures, which land with the seeding task; shape described there not yet verified against it.
