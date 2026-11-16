@@ -28,7 +28,7 @@
 - **Branch = task.** `task/<ID>-<slug>`, e.g. `task/B3-currency-from-region`. The ledger groups cost and time by branch.
 - **Worktree per parallel task:** `.worktrees/<ID>` (gitignored). Solo tasks run in the main checkout on their branch.
 - **Commit message:** `<ID>: <what changed>` plus the attribution trailer. Commit locally after the task's checks pass;
-  merge to `main` with `--no-ff` in task order after the tester passes. **Never push.**
+  push the task branch and open a PR into `main` after the tester passes.
 - **Run log:** after each task, append to `docs/RUNLOG.md`: ID, date, what changed (files), checks run with results,
   anything left open.
 - **Status:** update the table in section 6 when a task starts and finishes. Numbers (time, tokens, cost) come from
