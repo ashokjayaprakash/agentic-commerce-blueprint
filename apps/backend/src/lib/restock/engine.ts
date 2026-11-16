@@ -48,7 +48,7 @@ async function askQuote(
   items: RestockItem[]
 ): Promise<Quoted | undefined> {
   const fx = merchantFixture()
-  const text = `Quote request from ${storyline.brand.storeName}: ${items.map((i) => `${i.title} x${i.qty} within ${i.daysLeft} days`).join("; ")}.`
+  const text = `Quote request from ${storyline.brand.storeName}: ${items.map((i) => `${i.title} x${i.qty} ${i.daysLeft > 0 ? `within ${i.daysLeft} days` : "needed now"}`).join("; ")}.`
   log.say(agent.id, "merchant", text)
   await audit(c, "procurement", "quote.requested", runId, { distributor: agent.id, items: items.map((i) => ({ sku: i.sku, qty: i.qty })), reason: `quote requested from ${agent.name}` })
   try {
@@ -108,15 +108,17 @@ async function bargain(c: MedusaContainer, runId: string, log: RunLog, agent: Ag
       if (counter >= current) break
       const text = `Counter for ${item.title}: ${rupees(counter)} (round ${round}).`
       log.say(agent.id, "merchant", text)
-      const task = await send(agent, runId, { skill: "counter", sku: item.sku, price: counter, delivery_days: o.delivery_days, round }, text, fx.llmTimeoutSec + fx.waitMarginSec)
+      const task = await send(agent, runId, { skill: "counter", sku: item.sku, title: item.title, price: counter, delivery_days: o.delivery_days, round }, text, fx.llmTimeoutSec + fx.waitMarginSec)
       const reply = resultData<{ status: string; unit_price: number }>(task)
       if (!reply) break
       log.say(agent.id, "distributor", resultText(task) ?? `${reply.status} at ${rupees(reply.unit_price)}`)
       rounds.push({ round, counter, reply: reply.unit_price, status: reply.status })
       await audit(c, "procurement", "quote.countered", item.sku, { distributor: agent.id, round, counter, reply: reply.unit_price, reason: `round ${round}: counter ${rupees(counter)}, reply ${rupees(reply.unit_price)}` })
+      const moved = reply.unit_price < current
       current = Math.min(current, reply.unit_price)
       last = counter
-      if (reply.status === "accepted") break
+      // Stop when they accept, or when they hold their price (another round would only repeat the same counter).
+      if (reply.status === "accepted" || !moved) break
     }
   } catch (err) {
     console.error(`[restock] bargaining with ${agent.id} failed`, err)

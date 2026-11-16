@@ -34,6 +34,7 @@ type Quote = { distributor_id: string; sku: string; round: number; kind: string;
 type Run = {
   run_id: string
   status: string
+  created_at: string
   summary_text: string | null
   result: {
     decisions: Decision[]
@@ -55,7 +56,7 @@ const SALE = /checkout-sessions\/[^/]+\/complete/
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { cache: "no-store", ...init })
   const data = (await res.json()) as T & { error?: string }
-  if (!res.ok) throw new Error(data.error ?? `${path}: ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(data.error ?? `${path}: ${res.status}`), { status: res.status })
   return data
 }
 const post = <T,>(body: object) => api<T>("/api/merchant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -127,12 +128,30 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Poll the run while it works.
+  // Poll the run while it works. One chat line per outage, not one per poll; stop if the run is gone (demo reset).
+  const pollDown = useRef(false)
   useEffect(() => {
     const pending = run?.purchase_orders.some((p) => p.status === "awaiting_distributor")
     if (!run || run.status === "cancelled" || (run.status === "placed" && !pending)) return
     const t = setInterval(() => {
-      get<Run>(`action=run&run_id=${run.run_id}`).then(setRun).catch((e) => ag(String(e)))
+      get<Run>(`action=run&run_id=${run.run_id}`)
+        .then((r) => {
+          if (pollDown.current) ag("Backend is back.")
+          pollDown.current = false
+          setRun(r)
+        })
+        .catch((e: Error & { status?: number }) => {
+          if (e.status === 404) {
+            clearInterval(t)
+            setRun(null)
+            setPanel(false)
+            setWorking(null)
+            ag("That restock run no longer exists (the demo was reset). Run a new restock check.")
+          } else if (!pollDown.current) {
+            pollDown.current = true
+            ag(`Can't reach the backend (${e.message}). Retrying…`)
+          }
+        })
     }, 1000)
     return () => clearInterval(t)
   }, [run, ag])
@@ -393,8 +412,14 @@ export function MerchantClient({ storeName, locale, currency }: { storeName: str
                       <tr key={d.sku}>
                         <td>{d.title}</td>
                         {dists.map((x) => {
+                          if (x.id === d.distributor_id) {
+                            // Picked cell: the final (bargained) price, with the offer it came from struck through.
+                            const day = new Date(new Date(run!.created_at).setHours(0, 0, 0, 0) + d.delivery_days * 864e5).toDateString()
+                            const o = (run?.quotes ?? []).find((q) => q.distributor_id === x.id && q.sku === d.sku && q.round === 0 && new Date(q.delivery_date).toDateString() === day)
+                            return <td key={x.id} className="pick">{o && o.unit_price > d.unit_price && <s>{rs(o.unit_price)}</s>} {rs(d.unit_price)}<small>{new Date(day).toLocaleDateString(locale)}{o?.scheme ? ` · ${o.scheme}` : ""}</small></td>
+                          }
                           const o = latestOffer(x.id, d.sku)
-                          return <td key={x.id} className={x.id === d.distributor_id ? "pick" : ""}>{o ? rs(o.unit_price) : "-"}{o && <small>{new Date(o.delivery_date).toLocaleDateString(locale)}{o.scheme ? ` · ${o.scheme}` : ""}</small>}</td>
+                          return <td key={x.id}>{o ? rs(o.unit_price) : "-"}{o && <small>{new Date(o.delivery_date).toLocaleDateString(locale)}{o.scheme ? ` · ${o.scheme}` : ""}</small>}</td>
                         })}
                         <td><small>{d.reason}</small></td>
                       </tr>

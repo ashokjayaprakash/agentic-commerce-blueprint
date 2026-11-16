@@ -121,10 +121,11 @@ class Executor implements AgentExecutor {
         const { offers, upsell } = await agent.draft(items)
         agent.tasks.push({ id: taskId, context_id: contextId, skill: "quote", state: "done", items, draft: offers, received_at: ts() })
         agent.quotes.set(contextId, offers)
-        await finish({ offers, upsell }, offers.length ? `Quote: ${offers.map(offerLine).join("; ")}. ${d.terms}.` : "Sorry, none of those items are in stock.")
+        await finish({ offers, upsell }, offers.length ? `Quote: ${offers.map((o) => offerLine({ ...o, sku: items.find((i) => i.sku === o.sku)?.title ?? o.sku })).join("; ")}. ${d.terms}.` : "Sorry, none of those items are in stock.")
       } else if (body.skill === "counter") {
         const r = await agent.counter(String(body.sku), Number(body.price), Number(body.delivery_days), Number(body.round ?? 1))
-        await finish(r, r.status === "accepted" ? `Accepted ${body.sku} at ${rupees(r.unit_price)}.` : `Best I can do on ${body.sku} is ${rupees(r.unit_price)}.`)
+        const name = String(body.title ?? body.sku)
+        await finish(r, r.status === "accepted" ? `Accepted ${name} at ${rupees(r.unit_price)}.` : `Best I can do on ${name} is ${rupees(r.unit_price)}.`)
       } else if (body.skill === "order") {
         const po = { po_id: String(body.po_id), lines: (body.lines ?? []) as OrderLine[], total: Number(body.total), delivery_date: String(body.delivery_date) }
         if (d.poNeedsApproval) {
