@@ -1,0 +1,10 @@
+{
+  "id": "cx-agent",
+  "name": "Post-purchase assistant (AgntID hackathon)",
+  "kind": "internal",
+  "role": "shopper",
+  "channels": ["web-chat", "mcp"],
+  "principal": "first-party-key",
+  "status": "active",
+  "extension": "docs/hackathon/agntid-prd.md"
+}

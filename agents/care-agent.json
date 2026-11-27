@@ -1,0 +1,10 @@
+{
+  "id": "care-agent",
+  "name": "Customer care desk, acts on handoffs under an AgntID delegation",
+  "kind": "internal",
+  "role": "merchant",
+  "channels": ["web-chat", "mcp"],
+  "principal": "first-party-key",
+  "status": "active",
+  "extension": "docs/hackathon/agntid-prd.md"
+}
