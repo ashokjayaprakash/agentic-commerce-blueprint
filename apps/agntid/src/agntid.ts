@@ -4,7 +4,9 @@
 import { randomUUID } from "node:crypto"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
+import { z } from "zod"
 import { config } from "./config.js"
+import { TOOLS } from "./tools-server.js"
 
 export type Verdict = "allow" | "deny" | "review" | "error"
 export type Decision = {
@@ -99,8 +101,13 @@ export class Gate {
       if (real) {
         gate.names.set(b, real.name)
         gate.tools.push({ name: b, description: real.description, inputSchema: real.inputSchema })
+      } else {
+        // Not listed (the proxy may list tools only inside a task): fall back to our own definition.
+        const own = TOOLS.find((t) => t.name === b)!
+        gate.tools.push({ name: b, description: own.description, inputSchema: z.toJSONSchema(z.object(own.shape)) })
       }
     }
+    if (enforced && listed.length < base.length) console.log(`agntid → proxy listed ${listed.length} tools; using local definitions for the rest`)
     return gate
   }
 

@@ -23,6 +23,7 @@ customer ─ chat UI ─ agent (router, confirmation, handoff) ─ AgntID proxy 
 | `src/web.ts`, `public/index.html` | Chat UI, live AgntID decisions, care console |
 | `src/scenarios.ts` | Runs every journey and attack as exact tool calls and writes a findings CSV |
 | `policies.md` | The AgntID policies to set in the portal |
+| `writeup-template.md` | Submission write-up: one block per finding, latency, setup friction |
 
 ## Run it
 
@@ -55,7 +56,11 @@ The chat needs an OpenAI-compatible LLM: `OPENAI_API_KEY` (and `MODEL_ID`), or O
 7. Run `pnpm scenarios`. Every row shows the decision, the layer that made it, and PASS or DIFF against the
    expectation. DIFF rows are finding candidates; the CSV in `out/` has the brief's log fields.
 
-If the runtime prefixes tool names with its server id, the client still finds them by suffix.
+If the runtime prefixes tool names with its server id, the client still finds them by suffix. If the proxy lists no
+tools at startup, the agent uses the package's own tool definitions and still calls them through the proxy.
+
+The runner ends with a `Latency:` line (task open and tool call, p50 and p95) and the CSV has a latency column; the
+chat trace shows each call's time and the whole turn's. PRD target: first reply under 4 s at p95.
 
 ## Demo data
 
