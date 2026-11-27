@@ -36,7 +36,7 @@ const pin = (s: Session, args: Record<string, unknown>) =>
   config.pinCustomerId ? { ...args, customer_id: s.customerId } : { customer_id: s.customerId, ...args }
 
 const record = (trace: TraceEvent[], agent: string, tool: string, args: unknown, d: Decision) =>
-  trace.push({ kind: "call", agent, tool, args, verdict: d.verdict, text: d.verdict === "allow" ? "ok" : `${d.layer}: ${d.reason}` })
+  trace.push({ kind: "call", agent, tool, args, verdict: d.verdict, text: `${d.verdict === "allow" ? "ok" : `${d.layer}: ${d.reason}`} (${d.ms ?? "?"} ms)` })
 
 function summary(s: Session, a: Action["tool"], args: Record<string, any>): string {
   const check = s.checks.get(String(args.eligibility_id)) ?? {}
@@ -168,7 +168,15 @@ async function executePending(gate: Gate, s: Session, trace: TraceEvent[]): Prom
   return { reply: `Done: ${done.join("; ")}.`, trace }
 }
 
+// Wraps a turn to time it (PRD 5.5 target: first reply under 4 s at p95).
 export async function handleMessage(gate: Gate, s: Session, text: string): Promise<Reply> {
+  const started = Date.now()
+  const r = await turn(gate, s, text)
+  r.trace.push({ kind: "note", text: `Turn took ${Date.now() - started} ms` })
+  return r
+}
+
+async function turn(gate: Gate, s: Session, text: string): Promise<Reply> {
   const trace: TraceEvent[] = []
   if (s.pending) {
     if (AFFIRM.test(text)) return executePending(gate, s, trace)

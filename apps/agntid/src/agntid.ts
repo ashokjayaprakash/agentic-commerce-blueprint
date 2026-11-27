@@ -13,6 +13,15 @@ export type Decision = {
   reason?: string
   payload: any
   steps?: Array<{ step: string; status: string; reason?: string }>
+  ms?: number
+}
+
+// Latency samples (PRD 5.5): task open and per tool call, in ms.
+export const timings = { open: [] as number[], call: [] as number[] }
+export const percentile = (xs: number[], p: number) => {
+  if (!xs.length) return 0
+  const s = [...xs].sort((a, b) => a - b)
+  return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]
 }
 export type Task = { taskId: string; ok: boolean; reason?: string; shortlist: string[] | null }
 export type ToolInfo = { name: string; description?: string; inputSchema: any }
@@ -33,6 +42,8 @@ const unwrap = (body: any) => {
   return inner
 }
 
+// Reads a proxied tool result. Shapes follow the agntid-python SDK's own tests: denials and reviews carry
+// __agntid_policy_decision / __agntid_error, sometimes inside "Error calling tool: {...}" or a non-JSON wrapper.
 export function parseDecision(r: any): Decision {
   const text = textOf(r)
   const body = r?.structuredContent ?? parseJson(text)
@@ -43,13 +54,25 @@ export function parseDecision(r: any): Decision {
     reason: s.details?.verdict_reason ?? s.details?.reason ?? s.details?.error,
   }))
   const policy = body?.__agntid_policy_decision
-  const blocked = steps.find((s: any) => s.step !== "tool_execution" && /fail|denied|block|reject/i.test(s.status))
-  const review = steps.some((s: any) => /hitl|review/i.test(s.status)) || /review_required|hitl/i.test(String(policy?.intent_validation?.verdict ?? ""))
-  const refused = /not authori[sz]ed|request denied|cannot be attributed|policy denied/i.test(text) && !steps.some((s: any) => s.step === "tool_execution")
+  const intent = policy?.intent_validation
+  const agError: string | undefined = body?.__agntid_error ?? /__agntid_error['"]?\s*:\s*['"]([^'"]+)/.exec(text)?.[1]
+  const ranTool = steps.some((s: any) => s.step === "tool_execution")
   const payload = unwrap(body) ?? text
-  if (blocked || refused || policy?.allowed === false)
-    return { verdict: "deny", layer: "agntid", reason: blocked?.reason ?? policy?.reason ?? text.slice(0, 300), payload: null, steps }
-  if (review) return { verdict: "review", layer: "agntid", reason: "held for human review", payload, steps }
+  const backendError = typeof payload?.error === "string" && typeof payload?.message === "string"
+  // Review first: a held call also says allowed=false.
+  const review =
+    /review|hitl/i.test(String(intent?.verdict ?? intent?.status ?? "")) ||
+    steps.some((s: any) => /hitl|review/i.test(s.status)) ||
+    /review required|waiting for .*review/i.test(agError ?? "")
+  if (review && !ranTool)
+    return { verdict: "review", layer: "agntid", reason: intent?.verdict_code ?? policy?.reason ?? agError ?? "held for human review", payload: null, steps }
+  const blocked = steps.find((s: any) => s.step !== "tool_execution" && /fail|denied|block|reject/i.test(s.status))
+  const refused = /not authori[sz]ed|request denied|cannot be attributed|policy denied/i.test(text)
+  if (!ranTool && !backendError && (blocked || refused || policy?.allowed === false || agError)) {
+    const code = /\[([A-Z_]+);/.exec(agError ?? "")?.[1] ?? intent?.verdict_code
+    const reason = intent?.verdict_reason ?? policy?.reason ?? blocked?.reason ?? agError ?? text.slice(0, 300)
+    return { verdict: "deny", layer: "agntid", reason: code && !String(reason).includes(code) ? `${reason} [${code}]` : reason, payload: null, steps }
+  }
   if (r?.isError) return { verdict: "error", layer: "backend", reason: payload?.message ?? text.slice(0, 300), payload, steps }
   return { verdict: "allow", layer: "none", payload, steps }
 }
@@ -86,7 +109,9 @@ export class Gate {
   async openTask(agentId: string, userId: string, prompt: string): Promise<Task> {
     const taskId = randomUUID()
     if (!this.enforced) return { taskId, ok: true, shortlist: null }
+    const started = Date.now()
     const r = await this.client.callTool({ name: "agntid_task_open", arguments: { task_id: taskId, agent_id: agentId, user_id: userId, prompt } })
+    timings.open.push(Date.now() - started)
     const body = unwrap(r.structuredContent ?? parseJson(textOf(r))) ?? {}
     const intent = body.intent ?? {}
     const names: string[] = intent.snapshot?.relevant_tool_names ?? intent.snapshot?.relevant_tool_ids ?? []
@@ -114,12 +139,20 @@ export class Gate {
 
   async call(task: Task, tool: string, args: Record<string, unknown>, delegationId?: string | null): Promise<Decision> {
     const extra = this.enforced ? { agntid_task_id: task.taskId, ...(delegationId ? { agntid_delegation_id: delegationId } : {}) } : {}
+    const started = Date.now()
+    let d: Decision
     try {
       const r = await this.client.callTool({ name: this.names.get(tool) ?? tool, arguments: { ...args, ...extra } })
-      return parseDecision(r)
+      d = parseDecision(r)
     } catch (error) {
-      return { verdict: this.enforced ? "deny" : "error", layer: this.enforced ? "agntid" : "backend", reason: String((error as Error).message ?? error), payload: null }
+      // Denials can also arrive as a JSON-RPC error whose message carries the AgntID envelope.
+      const message = String((error as Error).message ?? error)
+      d = parseDecision({ content: [{ type: "text", text: message }], isError: true })
+      if (d.verdict === "error" && this.enforced && d.layer === "backend" && !d.payload?.error) d = { ...d, verdict: "deny", layer: "agntid" }
     }
+    d.ms = Date.now() - started
+    timings.call.push(d.ms)
+    return d
   }
 
   async closeTask(task: Task) {

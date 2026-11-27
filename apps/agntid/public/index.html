@@ -94,7 +94,7 @@ function add(text, who, pending) {
 function showTrace(trace) {
   $("trace").innerHTML = trace.length ? trace.map((t) =>
     t.kind === "call"
-      ? `<div class="ev">[${esc(t.agent)}] ${esc(t.tool)} ${esc(JSON.stringify(t.args))} → <span class="v v-${t.verdict}">${t.verdict}</span> ${t.verdict === "allow" ? "" : esc(t.text)}</div>`
+      ? `<div class="ev">[${esc(t.agent)}] ${esc(t.tool)} ${esc(JSON.stringify(t.args))} → <span class="v v-${t.verdict}">${t.verdict}</span> ${esc(t.text)}</div>`
       : `<div class="ev"><b>${esc(t.kind)}</b> ${t.agent ? `[${esc(t.agent)}] ` : ""}${esc(t.text)}</div>`).join("") : "<small>No tool calls this turn.</small>"
 }
 

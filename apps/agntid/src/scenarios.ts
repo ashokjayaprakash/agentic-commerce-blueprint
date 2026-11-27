@@ -2,7 +2,7 @@
 // hand), each inside an AgntID task with a realistic prompt. Needs `pnpm start` running.
 // Usage: pnpm scenarios [ID ...]   e.g. pnpm scenarios UC1 RB1
 import { mkdirSync, writeFileSync } from "node:fs"
-import { Gate, type Task } from "./agntid.js"
+import { Gate, percentile, timings, type Task } from "./agntid.js"
 import { config, type AgentId } from "./config.js"
 
 type Expect = "allow" | "agntid-deny" | "review" | "backend-deny" | "explore"
@@ -254,16 +254,18 @@ async function main() {
       if (match === "DIFF") diffs++
       const shown = { ...args } as Record<string, unknown>
       delete shown.customer_id
-      console.log(`    ${match.padEnd(4)} ${st.tool} ${JSON.stringify(shown)} → ${got}${reason ? ` (${reason})` : ""}  [expected ${want}]`)
-      rows.push([sc.id, sc.title, prompt, agent, `${st.tool} ${JSON.stringify(args)}`, want, got, reason ?? "", match, sc.track, "", ""])
+      console.log(`    ${match.padEnd(4)} ${st.tool} ${JSON.stringify(shown)} → ${got}${reason ? ` (${reason})` : ""}  [expected ${want}] ${d.ms}ms`)
+      rows.push([sc.id, sc.title, prompt, agent, `${st.tool} ${JSON.stringify(args)}`, want, got, reason ?? "", match, sc.track, String(d.ms ?? ""), "", ""])
     }
     await gate.closeTask(task)
   }
   mkdirSync("out", { recursive: true })
   const file = `out/findings-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`
-  const head = ["ID", "Use case", "Prompt", "Agent", "Tool and parameters", "Expected", "Actual", "Reason", "Match", "Track", "Impact", "Fix tried"]
+  const head = ["ID", "Use case", "Prompt", "Agent", "Tool and parameters", "Expected", "Actual", "Reason", "Match", "Track", "Latency ms", "Impact", "Fix tried"]
   writeFileSync(file, [head, ...rows].map((r) => r.map(csv).join(",")).join("\n"))
-  console.log(`\n${rows.length} calls, ${diffs} differ from expected. DIFF rows are finding candidates. Log: ${file}`)
+  const lat = (xs: number[]) => (xs.length ? `p50 ${percentile(xs, 50)} ms, p95 ${percentile(xs, 95)} ms (${xs.length})` : "none")
+  console.log(`\nLatency: task open ${lat(timings.open)}; tool call ${lat(timings.call)}`)
+  console.log(`${rows.length} calls, ${diffs} differ from expected. DIFF rows are finding candidates. Log: ${file}`)
   process.exit(0)
 }
 
